@@ -231,20 +231,34 @@ class SmolVLAPolicyWrapper(BasePolicy):
             v_t = orig_denoise(*args, **kwargs)
             t0 = time.perf_counter()
 
-            # Locate x_t (3D tensor: B, H, D) and timestep (1D tensor: B) from args/kwargs
+            # Locate x_t (3D tensor: B, H, D) and timestep (scalar float or 0D/1D/2D tensor)
             x_tensor = kwargs.get("x_t", None)
-            t_tensor = kwargs.get("timestep", None)
+            t_tensor = kwargs.get("timestep", kwargs.get("t", kwargs.get("time", None)))
             if x_tensor is None or t_tensor is None:
                 for arg in args:
                     if isinstance(arg, torch.Tensor):
-                        if arg.ndim == 3 and arg.shape[1] == v_t.shape[1] and arg.shape[2] == v_t.shape[2]:
+                        if (
+                            x_tensor is None
+                            and arg.ndim == 3
+                            and arg.shape[1] == v_t.shape[1]
+                            and arg.shape[2] == v_t.shape[2]
+                        ):
                             x_tensor = arg
-                        elif arg.ndim in (0, 1) and (arg.ndim == 0 or arg.shape[0] == v_t.shape[0]):
+                        elif (
+                            t_tensor is None
+                            and arg.ndim <= 2
+                            and arg.numel() <= max(1, v_t.shape[0])
+                        ):
                             t_tensor = arg
+                    elif t_tensor is None and isinstance(arg, (int, float)):
+                        t_tensor = arg
 
             if x_tensor is not None and t_tensor is not None:
                 hook_hits[0] += 1
-                t_val = float(t_tensor.reshape(-1)[0].detach().cpu().item())
+                if isinstance(t_tensor, torch.Tensor):
+                    t_val = float(t_tensor.reshape(-1)[0].detach().cpu().item())
+                else:
+                    t_val = float(t_tensor)
                 x_np = x_tensor[0].detach().float().cpu().numpy()
                 v_np = v_t[0].detach().float().cpu().numpy()
 

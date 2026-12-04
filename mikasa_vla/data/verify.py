@@ -148,7 +148,13 @@ def verify_lerobot_dataset(lerobot_dir: Path, repo_id: str) -> dict[str, Any]:
     except ImportError:
         from lerobot.common.datasets.lerobot_dataset import LeRobotDataset
 
-    ds = LeRobotDataset(repo_id=repo_id, root=lerobot_dir)
+    import inspect
+
+    init_sig = inspect.signature(LeRobotDataset.__init__)
+    ds_kwargs: dict[str, Any] = {"repo_id": repo_id, "root": lerobot_dir}
+    if "video_backend" in init_sig.parameters:
+        ds_kwargs["video_backend"] = "pyav"
+    ds = LeRobotDataset(**ds_kwargs)
     sample = ds[0]
     assert sample["observation.state"].shape[-1] == 20
     assert sample["action"].shape[-1] == 8
