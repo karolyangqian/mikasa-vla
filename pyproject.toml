@@ -33,6 +33,9 @@ vla = [
 [tool.setuptools.packages.find]
 include = ["mikasa_vla*"]
 
+[tool.setuptools.package-data]
+mikasa_vla = ["assets/*.xml"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-v"
