@@ -1,0 +1,109 @@
+# MIKASA-VLA Canonical Same-Scenario Protocol (v2 — EL4033 Group 3)
+# All methods (C-Priv, C-CV, V-Naive, V-Naive+Int, V-Guided) MUST evaluate on this exact file.
+# Training/validation demos strictly use seeds 0..499 (disjoint from all test seeds below).
+
+version: "2.0"
+
+environment:
+  physics_hz: 500
+  control_hz: 100
+  policy_hz: 10
+  max_episode_time_s: 25.0
+  uav_mass_kg: 0.80
+  uav_max_motor_thrust_n: 6.0   # 4 motors x 6 N = 24 N/drone (48 N pair; TWR=1.88 at 1.0 kg)
+  cable_length_m: 0.45
+  cable_stiffness_n_per_m: 700.0
+  cable_damping_ns_per_m: 18.0
+  beam_length_m: 0.90           # d_nom = 0.90 m
+  latch_capture_radius_m: 0.10
+  latch_engage_thresh: 0.70
+  latch_release_thresh: 0.30
+  latch_release_consecutive_steps: 2
+  hurdle_x_m: 0.0
+  hurdle_height_m: 0.25
+  pickup_center_xy: [-0.80, 0.0]
+  pads:
+    blue: [0.85, -0.55]
+    red: [0.85, 0.55]
+  pad_size_m: 0.40
+  image_size: [256, 256]
+  proprio_noise_std:
+    pos_m: 0.005
+    vel_mps: 0.01
+    rpy_rad: 0.005
+
+success_criteria:
+  placement_err_max_cm: 12.0
+  final_tilt_max_deg: 10.0
+  allow_hurdle_collision: false
+  allow_carry_ground_contact: false
+  require_clean_unlatch: true
+  t_max_s: 25.0
+  tension_imbalance_min_total_frac: 0.20   # mask M5 to T1+T2 > 0.20 * m_obj * g
+
+prompts:
+  blue: "Pick up the beam and place it on the blue pad"
+  red: "Pick up the beam and place it on the red pad"
+
+# Tier A: Core Cooperative Matrix (3 masses x 2 pads x 10 seeds = 60 paired rollouts/method)
+# Static pad (no mid-flight switch) so cooperative carry physics is cleanly isolated.
+# Initial beam offset sampled deterministically per seed in [-0.20, +0.20] m lateral, [-15, +15] deg yaw.
+tier_a:
+  masses_kg: [0.2, 0.4, 0.6]
+  pads: ["blue", "red"]
+  seeds: [1000, 1001, 1002, 1003, 1004, 1005, 1006, 1007, 1008, 1009]
+  offset_lat_max_m: 0.20
+  offset_yaw_max_deg: 15.0
+  cam_noise_sigma: 0.0
+  pad_switch: false
+
+# Tier A compact subset for T5 ablations (3 masses x 2 pads x 5 seeds = 30 paired rollouts/variant)
+tier_a_ablation_seeds: [1000, 1001, 1002, 1003, 1004]
+
+# Tier B: Held-Out Stress Conditions (seeds 2000..2009, n=10 per condition)
+tier_b:
+  seeds: [2000, 2001, 2002, 2003, 2004, 2005, 2006, 2007, 2008, 2009]
+  conditions:
+    mass_0.8kg:
+      mass_kg: 0.8
+      pad: "alternate"          # even seeds blue, odd seeds red
+      offset_lat_max_m: 0.20
+      offset_yaw_max_deg: 15.0
+      cam_noise_sigma: 0.0
+      pad_switch: false
+    mass_1.0kg:
+      mass_kg: 1.0
+      pad: "alternate"
+      offset_lat_max_m: 0.20
+      offset_yaw_max_deg: 15.0
+      cam_noise_sigma: 0.0
+      pad_switch: false
+    ood_offset:
+      mass_kg: 0.4
+      pad: "alternate"
+      offset_lat_max_m: 0.30
+      offset_yaw_max_deg: 25.0
+      cam_noise_sigma: 0.0
+      pad_switch: false
+    mid_flight_switch:
+      mass_kg: 0.4
+      pad: "alternate"
+      offset_lat_max_m: 0.15
+      offset_yaw_max_deg: 10.0
+      cam_noise_sigma: 0.0
+      pad_switch: true
+      pad_switch_post_latch_range_s: [2.0, 4.0]
+    cam_noise_l1:
+      mass_kg: 0.4
+      pad: "alternate"
+      offset_lat_max_m: 0.20
+      offset_yaw_max_deg: 15.0
+      cam_noise_sigma: 0.02
+      pad_switch: false
+    cam_noise_l2:
+      mass_kg: 0.4
+      pad: "alternate"
+      offset_lat_max_m: 0.20
+      offset_yaw_max_deg: 15.0
+      cam_noise_sigma: 0.05
+      pad_switch: false

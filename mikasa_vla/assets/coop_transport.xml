@@ -1,0 +1,189 @@
+<mujoco model="mikasa_vla_coop_transport">
+  <!--
+    MIKASA-VLA Canonical 2-UAV Cooperative Cable-Suspended Transport Scene (v2)
+    Upgraded from uav-controller/models/quadrotor.xml:
+      - 2x symmetric 0.80 kg X-4 quadrotors (d=0.10607 m, km=0.016 m, ctrlrange="0 6.0" N -> 48 N pair)
+      - Direct unilateral spatial tendons (springlength="0 0.45") toggled via model.tendon_stiffness
+      - Rigid 0.90 m beam with high-contrast green (End 1 / UAV 1) & magenta (End 2 / UAV 2) markers
+      - Rigid clearance hurdle at x=0.0 m, h=0.25 m (exposes uncompensated PD sag)
+      - Blue & Red target pads (0.40 x 0.40 m) at x=+0.85 m, y=-/+0.55 m
+      - Two fixed oblique 256x256 RGB cameras (zero nadir occlusion)
+  -->
+  <compiler angle="degree" coordinate="local" inertiafromgeom="true"/>
+  <option timestep="0.002" gravity="0 0 -9.81" density="1.2" viscosity="0.00002" integrator="implicitfast">
+    <flag contact="enable"/>
+  </option>
+
+  <default>
+    <geom friction="0.9 0.08 0.05" solref="0.015 1.0"/>
+    <motor ctrllimited="true" ctrlrange="0 6.0"/>
+  </default>
+
+  <visual>
+    <global offwidth="640" offheight="640"/>
+    <headlight ambient="0.35 0.35 0.35" diffuse="0.65 0.65 0.65" specular="0.15 0.15 0.15"/>
+  </visual>
+
+  <asset>
+    <texture type="skybox" builtin="gradient" rgb1="0.82 0.88 0.94" rgb2="0.60 0.70 0.80" width="256" height="256"/>
+    <texture name="floor_grid" type="2d" builtin="checker" rgb1="0.88 0.88 0.90" rgb2="0.82 0.82 0.85" width="512" height="512" mark="edge" markrgb="0.72 0.72 0.75"/>
+    <material name="floor_mat" texture="floor_grid" texrepeat="16 16" reflectance="0.05"/>
+
+    <!-- Neutral UAV materials (strictly disjoint from Blue/Red/Green/Magenta HSV bands) -->
+    <material name="uav_carbon" rgba="0.18 0.18 0.20 1.0" specular="0.3" shininess="0.4"/>
+    <material name="uav1_trim" rgba="0.92 0.92 0.94 1.0" specular="0.3" shininess="0.4"/>
+    <material name="uav2_trim" rgba="0.55 0.58 0.62 1.0" specular="0.3" shininess="0.4"/>
+    <material name="prop_mat" rgba="0.25 0.25 0.28 0.55"/>
+    <material name="tether_mat" rgba="0.95 0.85 0.15 0.85"/>
+    <material name="hook_mat" rgba="0.95 0.75 0.10 0.95"/>
+
+    <!-- High-contrast saturated scene & perception materials -->
+    <material name="beam_mat" rgba="0.38 0.34 0.30 1.0" specular="0.2"/>
+    <material name="marker_green" rgba="0.02 0.95 0.08 1.0" emission="0.15"/>
+    <material name="marker_magenta" rgba="0.95 0.02 0.92 1.0" emission="0.15"/>
+    <material name="pad_blue_mat" rgba="0.04 0.18 0.96 1.0" emission="0.08"/>
+    <material name="pad_red_mat" rgba="0.96 0.08 0.08 1.0" emission="0.08"/>
+    <material name="hurdle_mat" rgba="0.90 0.52 0.08 1.0"/>
+    <material name="pickup_zone_mat" rgba="0.72 0.72 0.76 1.0"/>
+  </asset>
+
+  <worldbody>
+    <light directional="true" pos="0 -1 4.5" dir="0 0.2 -1" diffuse="0.85 0.85 0.85" specular="0.15 0.15 0.15" castshadow="false"/>
+
+    <!-- Fixed Oblique Cameras (256x256 in env; zero nadir occlusion of beam/pads) -->
+    <!-- cam_top_oblique: elevated ~57 deg from -Y side, looking at workspace center (0.02, 0, 0.15) -->
+    <camera name="cam_top_oblique" pos="0.02 -1.70 2.65" xyaxes="1 0 0  0 0.84 0.54" fovy="55"/>
+    <!-- cam_side_oblique: low oblique view resolving vertical sag, hurdle clearance, hook height & tilt -->
+    <camera name="cam_side_oblique" pos="-2.25 -1.85 1.15" xyaxes="0.62 -0.78 0  0.22 0.17 0.96" fovy="55"/>
+
+    <!-- Ground Plane -->
+    <geom name="ground" type="plane" size="10 10 0.1" material="floor_mat"/>
+
+    <!-- Subtle Pickup Zone Floor Indicator -->
+    <geom name="pickup_zone" type="box" pos="-0.80 0.0 0.001" size="0.30 0.65 0.001" material="pickup_zone_mat" contype="0" conaffinity="0"/>
+
+    <!-- Rigid Clearance Hurdle at x=0.0 m, top at z=0.25 m -->
+    <body name="hurdle" pos="0.0 0.0 0.125">
+      <geom name="hurdle_bar" type="box" size="0.03 1.35 0.125" material="hurdle_mat"/>
+    </body>
+
+    <!-- Target Pads (0.40 x 0.40 m, z=0.004 m) -->
+    <body name="pad_blue" pos="0.85 -0.55 0.004">
+      <geom name="pad_blue_geom" type="box" size="0.20 0.20 0.004" material="pad_blue_mat" contype="0" conaffinity="0"/>
+      <site name="pad_blue_center" pos="0 0 0.004" size="0.01"/>
+    </body>
+    <body name="pad_red" pos="0.85 0.55 0.004">
+      <geom name="pad_red_geom" type="box" size="0.20 0.20 0.004" material="pad_red_mat" contype="0" conaffinity="0"/>
+      <site name="pad_red_center" pos="0 0 0.004" size="0.01"/>
+    </body>
+
+    <!-- Rigid Payload Beam (d_nom = 0.90 m along Y, radius = 0.028 m, base mass = 0.40 kg) -->
+    <body name="beam" pos="-0.80 0.0 0.030">
+      <freejoint name="beam_root"/>
+      <geom name="beam_rod" type="capsule" fromto="0 -0.45 0  0 0.45 0" size="0.028" mass="0.40" material="beam_mat" friction="1.1 0.1 0.08"/>
+      <!-- High-contrast color-coded endpoint markers (visual only; mass=0) -->
+      <geom name="beam_marker1" type="sphere" pos="0 -0.45 0.015" size="0.055" mass="0.0001" material="marker_green" contype="0" conaffinity="0"/>
+      <geom name="beam_marker2" type="sphere" pos="0  0.45 0.015" size="0.055" mass="0.0001" material="marker_magenta" contype="0" conaffinity="0"/>
+      <site name="beam_eyelet1" pos="0 -0.45 0.025" size="0.012" rgba="0.1 1.0 0.1 1.0"/>
+      <site name="beam_eyelet2" pos="0  0.45 0.025" size="0.012" rgba="1.0 0.1 1.0 1.0"/>
+      <site name="beam_center" pos="0 0 0" size="0.01"/>
+    </body>
+
+    <!-- ==================== UAV 1 (0.80 kg symmetric X-4, serves End 1 / Green) ==================== -->
+    <body name="uav1" pos="-1.15 -0.45 0.85">
+      <freejoint name="uav1_root"/>
+      <geom name="uav1_fuselage" type="cylinder" size="0.06 0.02" mass="0.44" material="uav_carbon"/>
+
+      <!-- Front-Right (rotor0, CCW) -->
+      <geom name="uav1_arm_fr" type="capsule" fromto="0 0 0  0.10607 -0.10607 0" size="0.007" mass="0.05" material="uav1_trim"/>
+      <geom name="uav1_motor_fr" type="cylinder" pos="0.10607 -0.10607 0.015" size="0.015 0.01" mass="0.03" material="uav_carbon"/>
+      <geom name="uav1_prop_fr" type="cylinder" pos="0.10607 -0.10607 0.025" size="0.06 0.002" mass="0.01" material="prop_mat" contype="0" conaffinity="0"/>
+      <site name="uav1_rotor0" pos="0.10607 -0.10607 0.025"/>
+
+      <!-- Front-Left (rotor1, CW) -->
+      <geom name="uav1_arm_fl" type="capsule" fromto="0 0 0  0.10607 0.10607 0" size="0.007" mass="0.05" material="uav1_trim"/>
+      <geom name="uav1_motor_fl" type="cylinder" pos="0.10607 0.10607 0.015" size="0.015 0.01" mass="0.03" material="uav_carbon"/>
+      <geom name="uav1_prop_fl" type="cylinder" pos="0.10607 0.10607 0.025" size="0.06 0.002" mass="0.01" material="prop_mat" contype="0" conaffinity="0"/>
+      <site name="uav1_rotor1" pos="0.10607 0.10607 0.025"/>
+
+      <!-- Rear-Left (rotor2, CCW) -->
+      <geom name="uav1_arm_rl" type="capsule" fromto="0 0 0 -0.10607 0.10607 0" size="0.007" mass="0.05" material="uav_carbon"/>
+      <geom name="uav1_motor_rl" type="cylinder" pos="-0.10607 0.10607 0.015" size="0.015 0.01" mass="0.03" material="uav_carbon"/>
+      <geom name="uav1_prop_rl" type="cylinder" pos="-0.10607 0.10607 0.025" size="0.06 0.002" mass="0.01" material="prop_mat" contype="0" conaffinity="0"/>
+      <site name="uav1_rotor2" pos="-0.10607 0.10607 0.025"/>
+
+      <!-- Rear-Right (rotor3, CW) -->
+      <geom name="uav1_arm_rr" type="capsule" fromto="0 0 0 -0.10607 -0.10607 0" size="0.007" mass="0.05" material="uav_carbon"/>
+      <geom name="uav1_motor_rr" type="cylinder" pos="-0.10607 -0.10607 0.015" size="0.015 0.01" mass="0.03" material="uav_carbon"/>
+      <geom name="uav1_prop_rr" type="cylinder" pos="-0.10607 -0.10607 0.025" size="0.06 0.002" mass="0.01" material="prop_mat" contype="0" conaffinity="0"/>
+      <site name="uav1_rotor3" pos="-0.10607 -0.10607 0.025"/>
+
+      <!-- Cable belly anchor + visual unlatched drop-tether & hook tip (hidden once tendon engages) -->
+      <site name="uav1_belly" pos="0 0 -0.025" size="0.01"/>
+      <site name="uav1_hook_tip" pos="0 0 -0.45" size="0.012" rgba="0.95 0.75 0.1 0.9"/>
+      <geom name="uav1_drop_tether" type="capsule" fromto="0 0 -0.025  0 0 -0.45" size="0.004" mass="0.0001" material="tether_mat" contype="0" conaffinity="0"/>
+      <geom name="uav1_hook_vis" type="sphere" pos="0 0 -0.45" size="0.018" mass="0.0001" material="hook_mat" contype="0" conaffinity="0"/>
+    </body>
+
+    <!-- ==================== UAV 2 (0.80 kg symmetric X-4, serves End 2 / Magenta) ==================== -->
+    <body name="uav2" pos="-1.15 0.45 0.85">
+      <freejoint name="uav2_root"/>
+      <geom name="uav2_fuselage" type="cylinder" size="0.06 0.02" mass="0.44" material="uav_carbon"/>
+
+      <!-- Front-Right (rotor0, CCW) -->
+      <geom name="uav2_arm_fr" type="capsule" fromto="0 0 0  0.10607 -0.10607 0" size="0.007" mass="0.05" material="uav2_trim"/>
+      <geom name="uav2_motor_fr" type="cylinder" pos="0.10607 -0.10607 0.015" size="0.015 0.01" mass="0.03" material="uav_carbon"/>
+      <geom name="uav2_prop_fr" type="cylinder" pos="0.10607 -0.10607 0.025" size="0.06 0.002" mass="0.01" material="prop_mat" contype="0" conaffinity="0"/>
+      <site name="uav2_rotor0" pos="0.10607 -0.10607 0.025"/>
+
+      <!-- Front-Left (rotor1, CW) -->
+      <geom name="uav2_arm_fl" type="capsule" fromto="0 0 0  0.10607 0.10607 0" size="0.007" mass="0.05" material="uav2_trim"/>
+      <geom name="uav2_motor_fl" type="cylinder" pos="0.10607 0.10607 0.015" size="0.015 0.01" mass="0.03" material="uav_carbon"/>
+      <geom name="uav2_prop_fl" type="cylinder" pos="0.10607 0.10607 0.025" size="0.06 0.002" mass="0.01" material="prop_mat" contype="0" conaffinity="0"/>
+      <site name="uav2_rotor1" pos="0.10607 0.10607 0.025"/>
+
+      <!-- Rear-Left (rotor2, CCW) -->
+      <geom name="uav2_arm_rl" type="capsule" fromto="0 0 0 -0.10607 0.10607 0" size="0.007" mass="0.05" material="uav_carbon"/>
+      <geom name="uav2_motor_rl" type="cylinder" pos="-0.10607 0.10607 0.015" size="0.015 0.01" mass="0.03" material="uav_carbon"/>
+      <geom name="uav2_prop_rl" type="cylinder" pos="-0.10607 0.10607 0.025" size="0.06 0.002" mass="0.01" material="prop_mat" contype="0" conaffinity="0"/>
+      <site name="uav2_rotor2" pos="-0.10607 0.10607 0.025"/>
+
+      <!-- Rear-Right (rotor3, CW) -->
+      <geom name="uav2_arm_rr" type="capsule" fromto="0 0 0 -0.10607 -0.10607 0" size="0.007" mass="0.05" material="uav_carbon"/>
+      <geom name="uav2_motor_rr" type="cylinder" pos="-0.10607 -0.10607 0.015" size="0.015 0.01" mass="0.03" material="uav_carbon"/>
+      <geom name="uav2_prop_rr" type="cylinder" pos="-0.10607 -0.10607 0.025" size="0.06 0.002" mass="0.01" material="prop_mat" contype="0" conaffinity="0"/>
+      <site name="uav2_rotor3" pos="-0.10607 -0.10607 0.025"/>
+
+      <!-- Cable belly anchor + visual unlatched drop-tether & hook tip -->
+      <site name="uav2_belly" pos="0 0 -0.025" size="0.01"/>
+      <site name="uav2_hook_tip" pos="0 0 -0.45" size="0.012" rgba="0.95 0.75 0.1 0.9"/>
+      <geom name="uav2_drop_tether" type="capsule" fromto="0 0 -0.025  0 0 -0.45" size="0.004" mass="0.0001" material="tether_mat" contype="0" conaffinity="0"/>
+      <geom name="uav2_hook_vis" type="sphere" pos="0 0 -0.45" size="0.018" mass="0.0001" material="hook_mat" contype="0" conaffinity="0"/>
+    </body>
+  </worldbody>
+
+  <!-- Direct Unilateral Spatial Tendons (pull-only via springlength="0 0.45", stiffness toggled on latch) -->
+  <tendon>
+    <spatial name="cable1" width="0.005" springlength="0 0.45" stiffness="0.0" damping="0.0" rgba="0.98 0.85 0.12 0.0">
+      <site site="uav1_belly"/>
+      <site site="beam_eyelet1"/>
+    </spatial>
+    <spatial name="cable2" width="0.005" springlength="0 0.45" stiffness="0.0" damping="0.0" rgba="0.98 0.85 0.12 0.0">
+      <site site="uav2_belly"/>
+      <site site="beam_eyelet2"/>
+    </spatial>
+  </tendon>
+
+  <!-- 8 Motor Actuators (4 per UAV, identical verified X-4 mixer convention as uav-controller) -->
+  <actuator>
+    <motor name="uav1_motor0" site="uav1_rotor0" gear="0 0 1  0 0 -0.016"/>
+    <motor name="uav1_motor1" site="uav1_rotor1" gear="0 0 1  0 0  0.016"/>
+    <motor name="uav1_motor2" site="uav1_rotor2" gear="0 0 1  0 0 -0.016"/>
+    <motor name="uav1_motor3" site="uav1_rotor3" gear="0 0 1  0 0  0.016"/>
+
+    <motor name="uav2_motor0" site="uav2_rotor0" gear="0 0 1  0 0 -0.016"/>
+    <motor name="uav2_motor1" site="uav2_rotor1" gear="0 0 1  0 0  0.016"/>
+    <motor name="uav2_motor2" site="uav2_rotor2" gear="0 0 1  0 0 -0.016"/>
+    <motor name="uav2_motor3" site="uav2_rotor3" gear="0 0 1  0 0  0.016"/>
+  </actuator>
+</mujoco>

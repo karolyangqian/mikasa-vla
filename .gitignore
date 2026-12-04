@@ -1,0 +1,33 @@
+# Python caches
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+build/
+dist/
+.venv/
+
+# Large generated artifacts (datasets, checkpoints, rollouts, videos)
+/data/
+/outputs/
+/checkpoints/
+*.tar
+*.tar.gz
+*.mp4
+*.gif
+
+# LaTeX intermediate files
+*.aux
+*.log
+*.out
+*.fls
+*.fdb_latexmk
+*.synctex.gz
+*.toc
+
+# IDE / OS
+.vscode/
+.idea/
+.DS_Store
+*.swp

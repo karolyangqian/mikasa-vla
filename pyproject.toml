@@ -1,0 +1,38 @@
+[build-system]
+requires = ["setuptools>=68.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "mikasa-vla"
+version = "0.2.0"
+description = "MIKASA-VLA: Cooperative 2-UAV Cable-Suspended Transport with Physics-Guided SmolVLA vs Geometric SE(3) Control (EL4033 Group 3)"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "mujoco>=3.1.0",
+    "gymnasium>=1.0.0",
+    "numpy>=1.26.0",
+    "scipy>=1.13.0",
+    "opencv-python-headless>=4.9.0",
+    "pyyaml>=6.0.1",
+    "matplotlib>=3.8.0",
+    "pandas>=2.2.0",
+    "imageio>=2.34.0",
+    "imageio-ffmpeg>=0.5.1",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0.0",
+]
+vla = [
+    "torch>=2.2.0",
+    "lerobot[smolvla]>=0.4.0",
+]
+
+[tool.setuptools.packages.find]
+include = ["mikasa_vla*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-v"

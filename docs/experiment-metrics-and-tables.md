@@ -1,186 +1,124 @@
-# MIKASA-VLA: Metrik dan Format Tabel Eksperimen
+# MIKASA-VLA: Metrik dan Format Tabel Eksperimen (v2 — Audit Synced)
 
-Draft usulan, 1 Des 2026. Versi yang bisa di-edit/comment: https://claude.ai/artifact/9sVD1zZ7uYoCKX7SHurWfF
+Revisi v2, 4 Des 2026 (disinkronkan dengan `docs/MIKASA-VLA_Execution_Plan_Revised.pdf` v2 dan `docs/EL4033-Project-Assignment.pdf`, Group 3).
 
 ## Ringkasan
 
-Usulannya: 7 metrik inti (sesuai Sec. 1b draft) + 2 metrik tambahan opsional, disajikan dalam 6 tabel utama untuk paper + 1 tabel lampiran/repo. Semua angka berasal dari satu log per-rollout, jadi AI tinggal agregasi lalu isi sel.
+7 metrik inti (M1–M7) + 2 metrik diagnostik (M8–M9), disajikan dalam **4 tabel utama yang muat di batas ketat 10 halaman IEEEtran** + tabel detail (per-sel & breakdown komputasi) di repo GitHub (`docs/`). Semua angka berasal dari satu log CSV per-rollout (`scripts/evaluate.py` $\to$ `scripts/aggregate_tables.py`).
 
-Sumber: `docs/MIKASA-VLA_Execution_Plan_Revised.pdf` (commit cf37ef5, 30 Nov). Panduan resmi EL4033 tidak ada di repo, jadi rujukan ke "EL4033 Section x" diambil dari draft saja.
+**Metode yang dibandingkan:**
 
-**Metode yang dibandingkan (baris tabel):**
+| Kode | Metode | Inner Loop | Peran |
+| --- | --- | --- | --- |
+| `C-Priv` | Classical-Privileged (state ground-truth) | SE(3) + Integral | Oracle / batas atas |
+| `C-CV` | Classical-OpenCV (HSV + oblique homography) | SE(3) + Integral | Baseline klasik resmi |
+| `V-Naive` | SmolVLA, sampling biasa | SE(3) PD-only | VLA tanpa guidance |
+| `V-Naive+Int` | SmolVLA + SE(3) Integral *(baris wajib T3)* | SE(3) + Integral | Uji kontrol: sag saja vs. kopling kooperatif |
+| `V-Guided` | SmolVLA + $\Phi_\text{coop}$ (phase-gated, $\hat{A} = x_t - t v_\theta$) | SE(3) PD-only | Metode utama (klaim inti) |
+| `V-RTC` *(stretch)* | SmolVLA + Real-Time Chunking ($d \in \{0, 2\}$) | SE(3) PD-only | Stretch Phase 4 jika jadwal mendahului |
 
-| Kode | Metode | Peran |
-| --- | --- | --- |
-| C-Priv | Classical-Privileged (state ground-truth) | Oracle / batas atas |
-| C-CV | Classical-OpenCV | Baseline resmi |
-| V-Naive | SmolVLA, sampling biasa | VLA tanpa guidance |
-| V-RTC | SmolVLA + Real-Time Chunking | Uji latensi |
-| V-Guided | SmolVLA + Φcoop (phase-gated) | Metode utama (klaim inti) |
+**Kondisi (dari `configs/scenarios.yaml`):**
+- **Tier A (Core Cooperative Matrix, static pad):** massa $\{0.2, 0.4, 0.6\}$ kg $\times$ pad $\{\text{blue}, \text{red}\}$ $\times$ seed `1000–1009` = **60 rollout berpasangan per metode** (offset $\pm 0.20$ m lateral / $\pm 15^\circ$ yaw deterministik per seed; tanpa pad switch agar fisika kooperatif terisolasi bersih dan chunk $H=50$ tidak korup).
+- **Tier B (Held-Out Stress, seed `2000–2009`, $n = 10$ per kondisi):** massa $0.8$ kg, massa $1.0$ kg (terverifikasi $\text{TWR} = 1.88 \ge 1.5$ pada 0.80 kg X-4, `ctrlrange="0 6.0"`), offset $\pm 0.30$ m / $\pm 25^\circ$, **Mid-Flight Pad Switch** ($t_\text{sw} = t_\text{both\_latched} + \mathcal{U}[2.0, 4.0]$ s), camera noise level 1 ($\sigma = 0.02$), camera noise level 2 ($\sigma = 0.05$).
 
-**Kondisi (kolom/kelompok):** Tier A = massa {0.2, 0.4, 0.6} kg × pad {blue, red}, seed 1000–1009 → 6 sel × 10 seed = 60 rollout berpasangan per metode. Tier B = 0.8 kg, 1.0 kg, offset ±0.30 m/±25°, noise kamera. Latensi d ∈ {0, 1, 2, 4} step.
+**Prinsip statistik (bebas survivor bias):**
+- Success rate (M1) memakai **Wilson 95% CI**, ditulis `xx.x [lo, hi]`.
+- **Perbaikan survivor bias:** Metrik fase carry (**M3, M4, M5, M8**) dihitung pada **semua episode yang mencapai dual-latch** (hingga release atau kegagalan), bukan hanya episode sukses — agar kegagalan sag/tilt berat milik `V-Naive` tidak tersembunyi. Metrik akhir episode (**M2, M6**) dihitung pada episode sukses dengan jumlah pasangan $n_{A \cap B}$ ditulis eksplisit.
+- Metrik kontinu ditulis `mean ± std` antar seed. Perbandingan berpasangan memakai **McNemar** (exact binomial jika $b + c < 25$) untuk SR dan **paired bootstrap 95% CI (10.000 resample)** untuk metrik kontinu.
 
-**Prinsip penyajian:**
+## Definisi Metrik (Terkunci untuk v2)
 
-- Success rate selalu dengan Wilson 95% CI, ditulis `xx% [lo, hi]`.
-- Metrik kontinu ditulis `mean ± std` antar seed. Kecuali dinyatakan lain, hanya dari rollout yang sukses supaya tidak bias oleh episode yang jatuh (jumlah n ditulis).
-- Perbandingan antar metode pakai statistik berpasangan: McNemar untuk sukses, paired bootstrap 95% CI untuk selisih metrik kontinu.
-- Batas 10 halaman → tabel utama ringkas (pooled), detail per-sel boleh pindah ke repo.
-
-## Definisi metrik
-
-M1–M7 wajib (disebut eksplisit di draft Sec. 1b). M8–M9 usulan tambahan karena langsung menguji klaim Φcoop dan memberi bahan diskusi kegagalan. Ambang dan fase yang bertanda **(tebakan)** belum ditentukan di draft.
-
-| # | Metrik (nama di paper) | Definisi | Satuan | Fase dihitung | Agregasi |
+| # | Metrik (nama di paper) | Definisi Terkunci | Satuan | Populasi dihitung | Agregasi |
 | --- | --- | --- | --- | --- | --- |
-| M1 | Success rate (SR) | Episode sukses / total. Sukses = beam di pad yang benar, placement error < 5 cm, tilt akhir < 10°, kedua latch terlepas, tanpa tabrakan, dalam T_max = 25 s **(tebakan ambang)** | % | Akhir episode | Wilson 95% CI; McNemar |
-| M2 | Placement error | Jarak horizontal pusat beam ke pusat pad target saat release | cm | Akhir episode | mean ± std (sukses saja) |
-| M3 | Inter-UAV separation error | RMS dari \| ‖p1 − p2‖ − d_nom \| | cm | Carry (kedua latch tertutup) | mean ± std |
-| M4 | Beam tilt | Max \|sudut beam terhadap horizontal\| **(tebakan: max, bukan RMS)** | deg | Carry | mean ± std |
-| M5 | Cable-tension imbalance | mean dari \|T1 − T2\| / (T1 + T2) **(tebakan rumus)** | % | Carry | mean ± std |
-| M6 | Completion time | Waktu dari reset sampai release sukses | s | Seluruh episode | mean ± std (sukses saja) |
-| M7 | Compute time per decision | Wall-clock satu keputusan policy (10 Hz), di luar physics | ms | Semua step keputusan | mean ± std, + hardware |
-| M8 | Payload sag *(usulan)* | RMS dari max(0, z_cmd − z_actual) rata-rata dua UAV | cm | Carry | mean ± std |
-| M9 | Failure mode *(usulan)* | Kategori: missed latch, drop/unlatch, wrong pad, collision, timeout, placement di luar toleransi | count | Episode gagal | Jumlah per kategori |
+| M1 | Success rate (SR) | Beam di pad yang benar, placement error **$< 12$ cm** (pusat beam di dalam pad $0.40\times 0.40$ m), tilt akhir **$< 10^\circ$**, kedua latch lepas bersih, **tanpa tabrakan hurdle/lantai saat carry**, dalam $T_\text{max} = 25$ s | % | Semua rollout | Wilson 95% CI; McNemar |
+| M2 | Placement error | Jarak horizontal pusat beam ke pusat pad target saat selesai release | cm | Sukses saja ($n_{A\cap B}$) | mean ± std |
+| M3 | Inter-UAV separation error | RMS dari $\lvert \|p_1 - p_2\|_2 - d_\text{nom} \rvert$ ($d_\text{nom} = 0.90$ m) | cm | Semua dual-latched (fase carry) | mean ± std |
+| M4 | Beam tilt | $\max \lvert\text{sudut beam terhadap horizontal}\rvert$ selama carry | deg | Semua dual-latched (fase carry) | mean ± std |
+| M5 | Cable-tension imbalance | Mean dari $\lvert T_1 - T_2 \rvert / (T_1 + T_2)$ **hanya pada frame taut ($T_1 + T_2 > 0.2\,m_\text{obj}g$)** (anti-NaN $0/0$) | % | Semua dual-latched (frame taut) | mean ± std |
+| M6 | Completion time | Waktu dari reset sampai kedua latch lepas sukses | s | Sukses saja ($n_{A\cap B}$) | mean ± std |
+| M7 | Compute time per decision | Wall-clock satu keputusan policy (10 Hz), di luar physics | ms | Semua step keputusan | mean ± std + hardware |
+| M8 | Payload sag | RMS dari $\max(0, z_\text{cmd} - z_\text{actual})$ rata-rata dua UAV saat carry | cm | Semua dual-latched (fase carry) | mean ± std |
+| M9 | Failure mode | Kategori eksklusif: `missed_latch`, `hurdle_collision`, `drop_unlatch`, `wrong_pad`, `uav_collision`, `timeout`, `placement_oob` | count | Episode gagal | Jumlah per kategori |
 
-Kenapa M8: sag adalah besaran yang dilawan oleh suku sag Φcoop dan integral compensator klasik, jadi ini bukti paling langsung untuk klaim inti. Kenapa M9: video wajib menampilkan failure case, dan tabel ini memudahkan memilih klipnya.
+## Layout Tabel (Disesuaikan ke Batas Ketat 10 Halaman IEEEtran)
 
-Untuk paired comparison:
+Prioritas badan paper (**4 tabel ringkas + 3 figur**): `T1` (Main Tier A + Paired Stats), `T2` (Tier B Robustness), `T3` ($\Phi_\text{coop}$ Ablation incl. `V-Naive+Int`), `T4` (SotA Comparison untuk EL4033 Kriteria b). Tabel per-sel (`A1`) dan compute breakdown (`A2`) disimpan di repo GitHub (`docs/`) dan diringkas dalam teks.
 
-```latex
-\Delta = \frac{1}{N}\sum_{i=1}^{N}\left(m_i^{A} - m_i^{B}\right), \quad i = \text{(sel, seed) yang sama untuk A dan B}
-```
+### T1. Main Results & Paired Comparisons — Tier A Pooled ($n = 60$ paired rollouts/method)
 
-CI dari Δ pakai paired bootstrap (10.000 resample pasangan). McNemar pakai b = A sukses & B gagal, c = A gagal & B sukses (exact binomial kalau b + c < 25).
-
-## Format tabel kosong
-
-Enam tabel untuk badan paper (T1–T6), satu untuk lampiran/repo (T7). Header pakai bahasa Inggris supaya bisa langsung dipindah ke IEEEtran. Prioritas kalau halaman mepet: T1, T2, T4, T5 wajib; T3 dan T6 bisa jadi figur atau pindah ke repo.
-
-### T1. Main results, Tier A pooled (n = 60 paired rollouts per method)
-
-Format sel: SR = `xx.x [lo, hi]`; lainnya `mean ± std`. Bold nilai terbaik per kolom (kecuali C-Priv, karena oracle).
-
-| Method | SR (%) [95% CI] | Placement err. (cm) | Sep. err. (cm) | Max tilt (deg) | Tension imb. (%) | Sag (cm) | Time (s) | Compute (ms) |
+| Method | SR (%) [95% CI] | Placement (cm) | Sep. err. (cm) | Max tilt (deg) | Tension imb. (%) | Sag (cm) | Time (s) | Compute (ms) |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | C-Priv (oracle) | | | | | | | | |
 | C-CV | | | | | | | | |
 | V-Naive | | | | | | | | |
-| V-RTC | | | | | | | | |
 | V-Guided | | | | | | | | |
 
-### T2. Paired comparisons, Tier A pooled
+**Paired Deltas ($\Delta = A - B$ pada `(sel, seed)` identik; negatif = $A$ lebih baik untuk error):**
 
-Δ = metode A − metode B pada (sel, seed) yang sama. Nilai negatif = A lebih baik untuk metrik error.
-
-| Comparison (A vs B) | ΔSR (pp) | McNemar b / c | p-value | ΔPlacement (cm) [95% CI] | ΔSep. err. (cm) [95% CI] | ΔTilt (deg) [95% CI] | ΔSag (cm) [95% CI] |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| V-Guided vs V-Naive | | | | | | | |
-| V-Guided vs C-CV | | | | | | | |
-| C-CV vs C-Priv | | | | | | | |
-| V-RTC vs V-Naive | | | | | | | |
-
-Baris 1 = klaim inti Φcoop. Baris 3 = memisahkan error persepsi dari error kontrol (sesuai Sec. 4d).
-
-### T3. Tier A per-cell success rate (n = 10 per cell)
-
-| Mass (kg) | Pad | C-Priv | C-CV | V-Naive | V-RTC | V-Guided |
+| Comparison (A vs B) | $\Delta$SR (pp) | McNemar $b / c$ | $p$-value | $\Delta$Sep. (cm) [95% CI] | $\Delta$Tilt (deg) [95% CI] | $\Delta$Sag (cm) [95% CI] |
 | --- | --- | --- | --- | --- | --- | --- |
-| 0.2 | blue | | | | | |
-| 0.2 | red | | | | | |
-| 0.4 | blue | | | | | |
-| 0.4 | red | | | | | |
-| 0.6 | blue | | | | | |
-| 0.6 | red | | | | | |
+| V-Guided vs V-Naive | | | | | | |
+| V-Guided vs C-CV | | | | | | |
+| C-CV vs C-Priv | | | | | | |
 
-Sel ditulis `k/10`. Dengan n = 10, CI per sel sangat lebar, jadi kesimpulan diambil dari T1/T2 (pooled).
+### T2. Tier B Held-Out Stress & Robustness ($n = 10$ seeds per condition)
 
-### T4. Tier B robustness (held-out conditions, n = 10 seeds per condition)
-
-Format sel: `SR % / placement err. cm`. Baris 0.8 dan 1.0 kg hanya diisi kalau thrust-to-weight ≥ 1.5 lolos.
+Format sel: `SR % / Sag cm` (atau `SR % / Placement cm`). C-Priv tidak terpengaruh noise kamera (`–`).
 
 | Condition | C-Priv | C-CV | V-Naive | V-Guided |
 | --- | --- | --- | --- | --- |
-| Tier A reference (pooled) | | | | |
-| Mass 0.8 kg | | | | |
-| Mass 1.0 kg | | | | |
-| Offset ±0.30 m / ±25° | | | | |
-| Camera noise, level 1 | | | | |
-| Camera noise, level 2 | | | | |
+| Tier A reference (pooled, $n=60$) | | | | |
+| OOD Mass 0.8 kg | | | | |
+| OOD Mass 1.0 kg | | | | |
+| OOD Offset $\pm 0.30$ m / $\pm 25^\circ$ | | | | |
+| Mid-Flight Pad Switch ($t_\text{latch} + \mathcal{U}[2,4]$ s) | | | | |
+| Camera noise L1 ($\sigma = 0.02$) | – | | | |
+| Camera noise L2 ($\sigma = 0.05$) | – | | | |
 
-**(tebakan)** Level noise kamera belum didefinisikan di draft; usul 2 level (mis. Gaussian σ = 0.02 dan 0.05 pada piksel ternormalisasi). C-Priv tidak terpengaruh noise kamera, jadi baris noise untuk C-Priv boleh diisi "–".
+### T3. $\Phi_\text{coop}$ Ablation (Tier A $n=30$ paired + Tier B 0.8 kg $n=10$)
 
-### T5. Φcoop ablation (Tier A pooled + Tier B 0.8 kg untuk Δz)
+Baris **`V-Naive + Integral`** menguji kontroler integral inner-loop 100 Hz pada VLA untuk membuktikan bahwa kompensasi integral terdesentralisasi hanya mengatasi sag per-UAV, bukan kopling kooperatif antar-UAV ($\lambda_\text{sep}, \lambda_\text{lev}$).
 
-| Variant | SR Tier A (%) [CI] | Sep. err. (cm) | Max tilt (deg) | Sag (cm) | Tension imb. (%) | SR Tier B 0.8 kg (%) | Guidance overhead (ms) |
+| Variant | SR Tier A (%) [CI] | Sep. err. (cm) | Max tilt (deg) | Sag (cm) | Tension imb. (%) | SR Tier B 0.8 kg (%) | Overhead (ms) |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| V-Naive (no guidance) | | | | | | | |
-| Full Φcoop | | | | | | | |
-| w/o sag term (λz = 0) | | | | | | | |
-| w/o separation term (λsep = 0) | | | | | | | |
-| w/o level term (λlev = 0) | | | | | | | |
+| V-Naive (PD only) | | | | | | | |
+| **V-Naive + Integral (100 Hz)** | | | | | | | |
+| Full $\Phi_\text{coop}$ | | | | | | | |
+| w/o sag term ($\lambda_z = 0$) | | | | | | | |
+| w/o separation term ($\lambda_\text{sep} = 0$) | | | | | | | |
+| w/o level term ($\lambda_\text{lev} = 0$) | | | | | | | |
 | w/o phase gating | | | | | | | |
-| Fixed Δz (not closed-loop) | | | | | | | |
+| Fixed $\Delta z$ (open-loop) | | | | | | | |
 
-Kolom Tier B 0.8 kg ada karena klaim adaptasi massa OOD datang dari Δz closed-loop (Sec. 2.1).
+### T4. State-of-the-Art Comparison (EL4033 Section 1 & Rubric b)
 
-### T6. Latency sweep (Tier A pooled SR %, n = 60)
+Tabel perbandingan kualitatif/kuantitatif metode klasik (`SE(3)+Integral`, `NMPC`, `Sreenath & Kumar 2013`) dan learning (`π0 / AirVLA`, `SmolVLA`, `ACT / Diffusion Policy`, `MIKASA-VLA`): parameter/VRAM, latensi inferensi, multi-UAV coupling, adaptasi massa OOD tanpa retraining.
 
-| Delay d (steps) | Delay (ms) | V-Naive | V-RTC | V-Guided |
-| --- | --- | --- | --- | --- |
-| 0 | 0 | | | |
-| 1 | 100 | | | |
-| 2 | 200 | | | |
-| 4 | 400 | | | |
+### Tabel Lampiran Repo (`docs/`): A1 (Per-Cell Tier A), A2 (Compute Breakdown), A3 (Stretch RTC Latency $d \in \{0, 2\}$)
 
-Draft minta kurva latency-vs-success, jadi di paper ini lebih baik jadi figur (F2); tabelnya tetap dipakai sebagai sumber angka.
+Disimpan terpisah di hasil agregasi repo agar PDF tetap $\le 10$ halaman.
 
-### T7. Compute breakdown per decision (lampiran / Complexity section)
+## Figur Paper (3 Figur Utama)
 
-| Pipeline | Component | Time (ms) mean ± std | Complexity | Hardware |
-| --- | --- | --- | --- | --- |
-| Classical | OpenCV perception | | | |
-| Classical | Min-jerk planning | | | |
-| Classical | SE(3) control (100 Hz, per call) | | | |
-| VLA | VLM encoding (2 cams + prompt) | | | |
-| VLA | Action expert, 10 ODE steps | | | |
-| VLA | Φcoop gradient (all steps) | | O(H) per step | |
-| VLA | Total per decision | | | |
+| Figur | Isi | Sumber |
+| --- | --- | --- |
+| **F1. System & Scene** | Diagram arsitektur MIKASA-VLA + tangkapan 2 kamera oblique (`cam_top_oblique`, `cam_side_oblique`) dengan hurdle, marker hijau/magenta, pad biru/merah | Snapshot MuJoCo + diagram |
+| **F2. Time-Series Rollout** | Sep. error, beam tilt, sag & tinggi beam terhadap hurdle untuk `V-Naive` vs `V-Guided` (seed sama, 0.6 kg), fase latch/carry/release diarsir | Log per-step |
+| **F3. Sensitivity Heatmap** | Heatmap SR & sep. error pada grid $\lambda \times \eta$ (4×4, 10 seed pada 0.6 kg) memvalidasi batas stabilitas $\eta L_\Phi < 2$ | Sweep Phase 4 |
 
-Kolom Complexity mendukung komitmen analisis Sec. 6b (complexity per-decision kedua pipeline).
-
-## Figur yang disarankan
-
-Tiga figur cukup untuk 10 halaman; semuanya bisa dibuat `scripts/plot_results.py` dari log yang sama.
-
-| Figur | Isi | Sumber angka | Kenapa perlu |
-| --- | --- | --- | --- |
-| F1. Time series contoh rollout | Sep. error, beam tilt, sag vs waktu untuk V-Naive vs V-Guided (seed sama, 0.6 kg), fase latch/carry/release diarsir | Log per-step | Menunjukkan efek Φcoop secara visual, bukan cuma rata-rata |
-| F2. Latency vs success | SR (titik + Wilson CI) vs delay 0/100/200/400 ms, satu garis per metode | T6 | Draft eksplisit minta kurva ini |
-| F3. λ / η sensitivity | Heatmap SR atau sep. error terhadap 2 parameter (mis. λsep × η), sisanya fix | Sweep Block 4 | Komitmen analisis sensitivitas Sec. 6b |
-
-Opsional kalau ada tempat: bar chart SR per sel Tier A (pengganti T3).
-
-## Skema log per-rollout
-
-Satu baris per rollout (metode × kondisi × seed). Kalau harness (`aggregate.py`) menulis CSV dengan kolom ini, semua tabel di atas bisa diisi otomatis tanpa interpretasi ulang.
+## Skema Log CSV Per-Rollout (`outputs/*.csv`)
 
 ```csv
-method,tier,condition,mass_kg,pad,offset_lat_m,offset_yaw_deg,pad_switch_t_s,cam_noise_level,delay_steps,lambda_z,lambda_sep,lambda_lev,eta,seed,success,failure_mode,placement_err_cm,sep_err_rms_cm,tilt_max_deg,tension_imb_pct,sag_rms_cm,completion_time_s,compute_ms_mean,compute_ms_std,n_decisions
-V-Guided,A,A_m0.4_blue,0.4,blue,0.12,-8.0,4.3,0,0,1.0,1.0,1.0,0.1,1003,1,none,,,,,,,,,
+method,tier,condition,mass_kg,pad,offset_lat_m,offset_yaw_deg,pad_switch_t_s,cam_noise_sigma,delay_steps,use_integral,lambda_z,lambda_sep,lambda_lev,eta,seed,dual_latched,success,failure_mode,placement_err_cm,sep_err_rms_cm,tilt_max_deg,tension_imb_pct,sag_rms_cm,completion_time_s,compute_ms_mean,compute_ms_std,guidance_ms_mean,n_decisions
 ```
 
-Catatan: baris contoh di atas hanya ilustrasi format, angkanya kosong. Untuk F1 perlu log per-step terpisah (t, phase, p1, p2, z_cmd, z_actual, tilt, T1, T2) untuk beberapa seed saja.
+## Status Keputusan Tim (Semua Terkunci v2)
 
-## Yang perlu diputuskan tim
-
-Draft belum menjawab hal-hal ini; tabel di atas sudah pakai tebakan, tinggal dikoreksi.
-
-- [ ] Definisi sukses: ambang placement error, tilt akhir, dan T_max (tebakan: 5 cm, 10°, 25 s).
-- [ ] Struktur sel Tier A: draft menghitung 3 massa × 2 pad × 10 seed = 60, berarti offset dan pad switch diacak per seed, bukan faktor sel. Benar begitu?
-- [ ] Pad switch: semua episode Tier A pakai switch, atau sebagian? Kalau sebagian, perlu kolom SR terpisah untuk episode dengan switch.
-- [ ] "Spread" di draft = std, IQR, atau min–max? Saat ini pakai std.
-- [ ] Rumus tension imbalance dan tilt (max vs RMS).
-- [ ] Level noise kamera untuk Tier B.
-- [ ] V-Guided + RTC digabung juga atau tidak? Draft membandingkan Naive vs RTC vs Guided sebagai tiga terpisah.
-- [ ] Panduan resmi EL4033 tidak ada di repo (hanya plan). Kalau ada aturan format tabel/metrik dari dosen, upload supaya bisa dicek.
+- [x] Definisi sukses: `< 12 cm`, tilt akhir `< 10°`, tanpa tabrakan hurdle/lantai saat carry, $T_\text{max} = 25$ s.
+- [x] Struktur Tier A: static-pad (3 massa × 2 pad × 10 seed = 60); offset diacak deterministik per seed.
+- [x] Mid-Flight Pad Switch: dipindah ke Tier B ($t_\text{sw} = t_\text{both\_latched} + \mathcal{U}[2,4]$ s) dengan dataset chunk-safe.
+- [x] Spread = `std` antar seed; metrik carry dihitung pada semua episode `dual_latched == 1`.
+- [x] Rumus M5 di-mask ke $T_1 + T_2 > 0.2\,m_\text{obj}g$; M4 = max tilt selama carry.
+- [x] Level noise kamera Tier B: Gaussian $\sigma \in \{0.02, 0.05\}$ pada piksel $[0, 1]$.
+- [x] Tambah baris `V-Naive + Integral` di T3; RTC (`V-RTC`) dijadikan stretch Phase 4.
+- [x] Panduan resmi EL4033 (`docs/EL4033-Project-Assignment.pdf`) sudah diintegrasikan (Group 3, PDF $\le 10$ hal., video $\le 4$ mnt, GenAI Declaration wajib).

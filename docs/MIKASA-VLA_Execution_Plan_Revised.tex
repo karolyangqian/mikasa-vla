@@ -1,0 +1,271 @@
+\documentclass[10pt,a4paper]{article}
+\usepackage[margin=1.8cm, top=1.6cm, bottom=1.8cm]{geometry}
+\usepackage{amsmath, amssymb}
+\usepackage{booktabs, tabularx, array}
+\usepackage{enumitem}
+\usepackage[table]{xcolor}
+\usepackage{soul}
+\usepackage[most]{tcolorbox}
+\usepackage{hyperref}
+\usepackage{fancyhdr}
+
+\hypersetup{
+    colorlinks=true,
+    linkcolor=blue!70!black,
+    urlcolor=blue!70!black,
+    pdftitle={MIKASA-VLA Execution Plan v2 (EL4033 Group 3)},
+}
+
+% Highlight palette matching v1 legend
+\definecolor{cFix}{HTML}{FFF3B0}
+\definecolor{cPhys}{HTML}{D6EEFF}
+\definecolor{cGate}{HTML}{D8F3DC}
+\definecolor{cHard}{HTML}{FFD6D6}
+\definecolor{cFixBorder}{HTML}{C99700}
+\definecolor{cPhysBorder}{HTML}{1B6CA8}
+\definecolor{cGateBorder}{HTML}{2D6A4F}
+\definecolor{cHardBorder}{HTML}{C1121F}
+
+\newcommand{\hlfix}[1]{\sethlcolor{cFix}\hl{#1}}
+\newcommand{\hlphys}[1]{\sethlcolor{cPhys}\hl{#1}}
+\newcommand{\hlgate}[1]{\sethlcolor{cGate}\hl{#1}}
+\newcommand{\hlhard}[1]{\sethlcolor{cHard}\hl{#1}}
+
+\soulregister\textbf1
+\soulregister\textit1
+\soulregister\emph1
+\soulregister\texttt1
+
+\newtcolorbox{revbox}[1]{
+    colback=cFix!60,
+    colframe=cFixBorder,
+    boxrule=0.8pt,
+    arc=2pt,
+    left=6pt, right=6pt, top=4pt, bottom=4pt,
+    fonttitle=\bfseries\small,
+    coltitle=black,
+    colbacktitle=cFix,
+    title={#1}
+}
+
+\newtcolorbox{warnbox}[1]{
+    colback=cHard!45,
+    colframe=cHardBorder,
+    boxrule=0.8pt,
+    arc=2pt,
+    left=6pt, right=6pt, top=4pt, bottom=4pt,
+    fonttitle=\bfseries\small,
+    coltitle=black,
+    colbacktitle=cHard,
+    title={#1}
+}
+
+\pagestyle{fancy}
+\fancyhf{}
+\renewcommand{\headrulewidth}{0pt}
+\cfoot{\small Page \thepage\ of \pageref{LastPage}}
+\usepackage{lastpage}
+
+\setlist[itemize]{nosep, leftmargin=1.3em, topsep=2pt}
+\setlist[enumerate]{nosep, leftmargin=1.5em, topsep=2pt}
+\setlength{\parskip}{3pt}
+\setlength{\parindent}{0pt}
+
+\begin{document}
+
+\begin{center}
+    {\Large\bfseries EXECUTION PLAN --- EL4033: ROBOTICS (2026--2027/I) \colorbox{cFix}{[REVISED v2 --- AUDIT UPDATED]}}\\[3pt]
+    {\small
+    \textbf{Project:} \textbf{MIKASA-VLA} --- Multi-UAV Imitation and Kinetic-Aware Sampling Architecture \quad|\quad \textbf{Group:} \colorbox{cHard}{Group 3}\\
+    \textbf{Environment:} MuJoCo Cooperative 2-UAV Cable-Suspended Transport \quad|\quad \textbf{Runtime:} Lockstep Python + Colab A100\\
+    \textbf{Sub-Teams:} DL Track + Canonical Sim Bootstrap (Karol \& Bennaya) \quad|\quad Classical Track + Analysis + Packaging (Yayat, Yoga \& Dimas)\\
+    \textbf{Updated Timeline:} \colorbox{cFix}{4 December -- 23 December 2026 (19.5 Days)} \quad|\quad \textbf{Hard Deadline:} \colorbox{cHard}{Wednesday, 23 December 2026, 23:59 WIB}
+    }
+\end{center}
+
+\vspace{2pt}
+\begin{center}
+\fbox{\footnotesize\textbf{Highlight Legend:}\hspace{5pt}%
+\colorbox{cFix}{Plan Fix / v2 Revision}\hspace{4pt}%
+\colorbox{cPhys}{Key Physics, Math \& Specs}\hspace{4pt}%
+\colorbox{cGate}{Gates, Metrics \& Integrity}\hspace{4pt}%
+\colorbox{cHard}{Hard Deadlines, Limits \& Penalties}}
+\end{center}
+
+\begin{revbox}{Summary of v1 $\rightarrow$ v2 Audit Revisions (Updated 4 December 2026)}
+\small
+\begin{enumerate}
+    \item \textbf{Airframe \& Thrust Margin:} Replaced Menagerie Skydio X2 with our self-contained \textbf{0.80\,kg symmetric X-4 quadrotor} adapted from \texttt{uav-controller/models/quadrotor.xml} with motor \texttt{ctrlrange="0 6.0"} (24\,N/drone, 48\,N pair $\Rightarrow \text{TWR} = 1.88 \ge 1.5$ at 1.0\,kg; sharper 256$\times$256 FOV and $\sim 2\times$ stronger sag signal).
+    \item \textbf{Bug-Proof Cable Latching \& Clearance Hurdle:} Replaced floating light hook + dynamic \texttt{model.eq\_data} \texttt{connect} constraint (mass-ratio jitter \& offset distortion) with \textbf{direct unilateral MuJoCo spatial tendons} (\texttt{springlength="0 0.45"}, toggled $k: 0 \rightarrow 700$\,N/m on latch within 10\,cm + 2-step Schmitt unlatch hysteresis) and added a \textbf{low rigid clearance hurdle ($h=0.25$\,m)} so uncompensated payload sag genuinely causes mission failure.
+    \item \textbf{Cameras, State \& 8-D Action Space:} Replaced occluded nadir overhead + rolling chase cams with \textbf{two fixed oblique 256$\times$256 cameras} (\texttt{cam\_top\_oblique} $\sim 60^\circ$, \texttt{cam\_side\_oblique} $\sim 25^\circ$), color-coded beam endpoints (green/magenta), locked yaw ($\psi_1=\psi_2=0$) to cut actions from \textbf{10-D $\rightarrow$ 8-D}, and explicitly defined the \textbf{20-D proprioceptive state}.
+    \item \textbf{Critical SmolVLA Flow-Matching Math Fixes:} Fixed \texttt{lerobot} sign/time convention ($t: 1 \rightarrow 0$, $u_t = \epsilon - A$, \textbf{clean estimate $\hat{A} = x_t - t\,v_\theta(x_t,o,t)$}; v1's $x_\tau + (1-\tau)v_\theta$ algebraically recovered pure noise!); added physical-space step clipping before dividing by $\sigma[:6]$; replaced undefined external $z_{\text{ref},t}$ with self-referential unguided $\bar{z}_{t,\text{base}}$ + automatic descent gating; specified non-divergent thrust-residual/LPF $\Delta z$.
+    \item \textbf{Experimental Fairness \& Chunk-Safe Protocol:} Moved \textbf{Mid-Flight Pad Switch} to Tier B ($t_{\text{sw}} = t_{\text{latch}} + \mathcal{U}[2,4]$\,s) with strictly chunk-safe training demos (no $H=50$ chunk crosses a prompt switch); added \textbf{\texttt{V-Naive + Integral}} to Table T3 ablation to neutralize the ``rigged inner loop'' critique; fixed survivor bias (carry metrics on all dual-latched episodes) and M5 $0/0$ NaN mask; demoted RTC (T6/F2) to Phase 4 stretch.
+    \item \textbf{Single Canonical Env Contract, Rebalanced Team \& Schedule:} Reset schedule to \textbf{4--23 Dec 2026}; Karol \& Bennaya bootstrap the \textbf{single canonical MuJoCo/SE(3)/Gym repo} on \texttt{main} (eliminating dual-team divergence), while \textbf{Dimas} takes ownership of OpenCV perception to balance workload and individual EL4033 grades.
+\end{enumerate}
+\end{revbox}
+
+\section{Problem Scope and Assignment Alignment}
+
+This plan defines \textbf{MIKASA-VLA}, adapting AirVLA ($\pi$, \emph{But Make It Fly}) to an undergraduate-tractable \textbf{2-UAV cooperative cable-suspended transport} benchmark in MuJoCo. A lightweight Vision-Language-Action (VLA) policy is compared against a geometric classical baseline under one shared, seed-controlled protocol. The central scientific claim is: \hlphys{inference-time physics guidance ($\Phi_{\text{coop}}$) enables a flow-matching VLA to satisfy coupled multi-UAV cooperative constraints and out-of-distribution payload adaptation it was never explicitly trained to enforce, without retraining or modifying the low-level flight controller.}
+
+\begin{enumerate}[label=(\alph*)]
+    \item \textbf{Achieved Robot Task Scope (per EL4033 Section 2).}
+    \begin{itemize}
+        \item \emph{Domain, Environment \& Task:} Aerial multi-robot manipulation. \hlfix{Two custom symmetric 0.80\,kg X-4 quadrotors (upgraded from \texttt{uav-controller/models/quadrotor.xml}, motor \texttt{ctrlrange="0 6.0"}, 24\,N max thrust each, arm $d=0.10607$\,m)} carry a rigid payload beam ($d_{\text{nom}}=0.90$\,m, high-contrast \hlfix{green/magenta end markers} to remove $180^\circ$ orientation ambiguity). \hlfix{Each cable is modeled as a direct unilateral MuJoCo \texttt{<spatial>} tendon (\texttt{springlength="0 0.45"}) between \texttt{uav\_i\_belly} and \texttt{beam\_eyelet\_i}: stiffness is $0$ when unlatched and activates ($k=700$\,N/m, $b=18$\,N$\cdot$s/m) when the hanging hook tip is within 10\,cm of the eyelet and $l_i>0.7$ (zero snapping because tension ramps smoothly from slack). Unlatching uses 2-step Schmitt hysteresis ($l_i<0.3$ for $\ge 2$ steps).} The pair lifts the hanging beam \hlfix{over a rigid low clearance hurdle ($h=0.25$\,m)} and places it on the commanded target pad (\texttt{blue} or \texttt{red}, $0.40\times 0.40$\,m).
+        \item \emph{Pipeline Stages Covered:} Addresses all six EL4033 stages across both approaches:
+        \textbf{(1) Sensing:} \hlfix{Two fixed oblique 256$\times$256 RGB cameras (\texttt{cam\_top\_oblique} at $\sim 60^\circ$ elevation and \texttt{cam\_side\_oblique} at $\sim 25^\circ$ elevation, preventing nadir UAV occlusion of beam endpoints/hooks while directly showing vertical hurdle clearance and tilt);} \hlphys{20-D proprioceptive state $[p_1,v_1,\text{rpy}_1,p_2,v_2,\text{rpy}_2,\text{latch}_1,\text{latch}_2]$ with identical additive Gaussian noise across methods (zero leakage of beam/pad pose or payload mass).}
+        \textbf{(2) Estimation:} OpenCV HSV color-mask + oblique ray-plane homography vs.\ learned visual-semantic encoding.
+        \textbf{(3) Dynamics:} Two 6-DoF quadrotors coupled through unilateral tension-only cables and a 6-DoF rigid beam, with hurdle contact and mass steps at lift-off/release.
+        \textbf{(4) Control:} \hlphys{Shared 100\,Hz geometric tracking controller on $\mathrm{SE}(3)$ (yaw locked $\psi_1=\psi_2=0$) acting as a fixed base PD position tracker; vertical integral payload compensator enabled for Classical baselines, disabled for \texttt{V-Naive}/\texttt{V-Guided}, and explicitly tested in \texttt{V-Naive + Integral} (Table T3 ablation) to separate single-UAV sag cancellation from multi-UAV cooperative coupling.}
+        \textbf{(5) Motion Planning:} Minimum-jerk virtual-structure waypoints vs.\ flow-matching action chunking.
+        \textbf{(6) Decision Process:} Goal-conditioned pad selection from language prompts (\texttt{"blue pad"}/\texttt{"red pad"}), latch/lift/transport/release sequencing, and dynamic Tier B mid-flight re-targeting.
+    \end{itemize}
+
+    \item \textbf{Controlled Experimental Variations (Same-Scenario Protocol).} Every method runs through the identical canonical environment and versioned \texttt{configs/scenarios.yaml}, with test seeds strictly disjoint from training/validation seeds (\texttt{0..499}):
+    \begin{itemize}
+        \item \emph{Tier A --- Core Cooperative Matrix (Static Pad, 60 paired rollouts/method):} Payload mass $m_{\text{obj}} \in \{0.2, 0.4, 0.6\}$\,kg $\times$ target pad $\{\text{blue}, \text{red}\}$ $\times$ 10 seeds (\texttt{1000--1009}); deterministic per-seed initial beam offset ($\pm 0.20$\,m lateral, $\pm 15^\circ$ yaw). \hlfix{Static-pad Tier A cleanly isolates cooperative physics from mid-flight replanning.}
+        \item \emph{Tier B --- Held-Out Stress Conditions (both methods, seeds \texttt{2000--2009}, $n=10$/condition):} OOD payload mass $m_{\text{obj}} \in \{0.8, 1.0\}$\,kg (verified $\text{TWR}=1.88 \ge 1.5$ at 1.0\,kg); OOD beam offset ($\pm 0.30$\,m lateral / $\pm 25^\circ$ yaw); \hlfix{Mid-Flight Pad Switch triggered post-latch at $t_{\text{sw}} = t_{\text{both\_latched}} + \mathcal{U}[2.0, 4.0]$\,s}; and injected camera Gaussian noise at two levels ($\sigma \in \{0.02, 0.05\}$ on normalized $[0,1]$ pixels).
+        \item \emph{Stretch (Phase 4 only if ahead by 15 Dec):} Lean 2-delay RTC latency sweep ($d \in \{0, 2\}$ steps = $0/200$\,ms). Tier C (data-scaling curve) and ACT remain dropped by default.
+    \end{itemize}
+    \hlgate{\textbf{Metrics \& Bias-Free Statistics:} M1 Success Rate (Wilson 95\% CI; placement error $<12$\,cm inside pad, final tilt $<10^\circ$, no hurdle/ground carry collision, clean release within $T_{\max}=25$\,s), M2 Placement Error (cm), M3 Inter-UAV Separation Error RMS (cm), M4 Max Beam Tilt (deg), M5 Cable-Tension Imbalance $|T_1-T_2|/(T_1+T_2)$ masked strictly to taut airborne frames $T_1+T_2 > 0.2\,m_{\text{obj}}g$ (zero NaN), M6 Completion Time (s), M7 Compute Time/Decision (ms), M8 Payload Sag RMS (cm), and M9 Failure-Mode Taxonomy. Carry metrics (M3/M4/M5/M8) are aggregated across \textbf{all dual-latched episodes} (eliminating survivor bias), while M2/M6 use successful episodes with paired $n_{A\cap B}$ reported explicitly. Pooled Tier A paired tests use exact/asymptotic McNemar (SR) and 10,000-resample paired bootstrap 95\% CI.}
+
+    \item \textbf{State-of-the-Art Anchors (10-pt Rubric Criterion b).} Classical: geometric tracking on $\mathrm{SE}(3)$ (Lee, Leok \& McClamroch, 2010) and cooperative cable-suspended payload transport (Sreenath \& Kumar, 2013), with NMPC compared in a structured SotA table. Learning: $\pi_0$, AirVLA (\emph{$\pi$, But Make It Fly}, arXiv:2603.25038), SmolVLA (Hugging Face LeRobot), ACT, and Diffusion Policy.
+\end{enumerate}
+
+\section{VLA Selection, Corrected Guidance Math, and Runtime Architecture}
+
+\subsection{Recommended VLA: SmolVLA ($\sim$450M Parameters via Pinned LeRobot)}
+
+AirVLA's $\pi_0$ ($\sim$3.3B parameters) is too heavy for rapid iteration within our 19-day window. We select \textbf{SmolVLA} (\texttt{lerobot/smolvla\_base}) on our \hlfix{Colab A100 session}:
+
+\begin{itemize}
+    \item \textbf{Algorithmic Parity \& Config:} Frozen SmolVLM2 backbone ($\sim$350M) + flow-matching Action Expert ($\sim$100M, 10 Euler ODE steps, chunk horizon $H=50$, $n_{\text{exec}}=10$ steps = 1.0\,s with $n_{\text{exec}}=5$ as zero-retraining fallback). \hlfix{Because \texttt{smolvla\_base} expects 3 camera channels, we explicitly set \texttt{--policy.empty\_cameras=1} and map our two oblique cameras to \texttt{observation.images.camera1} and \texttt{camera2}.}
+    \item \textbf{8-D Action Representation:} \hlfix{Absolute position setpoints for both UAVs with yaw locked ($\psi_1=\psi_2=0$, since unilateral cables transmit zero yaw torque), $A \in \mathbb{R}^{H\times 8}$: $[x_1, y_1, z_1, x_2, y_2, z_2, l_1, l_2]$ (padded internally by LeRobot to \texttt{max\_action\_dim=32}).}
+    \item \textbf{Cooperative Physics Guidance ($\Phi_{\text{coop}}$):}
+    \begin{equation}
+        \Phi_{\text{coop}}(A; o) = \frac{\lambda_z}{2}\sum_{t=0}^{H-1} w_t \bigl[z_{\text{ref},t} + \Delta z - \bar{z}_t\bigr]_+^2
+        + \frac{\lambda_{\text{sep}}}{2}\sum_{t=0}^{H-1} w_t \Bigl(\sqrt{\|p_{1,t} - p_{2,t}\|_2^2 + \varepsilon^2} - d_{\text{nom}}\Bigr)^2
+        + \frac{\lambda_{\text{lev}}}{2}\sum_{t=0}^{H-1} w_t (z_{1,t} - z_{2,t})^2,
+    \end{equation}
+    where $\bar{z}_t = \frac{1}{2}(z_{1,t}+z_{2,t})$ and $\varepsilon = 10^{-4}$ prevents zero-division singularities during noisy early ODE steps.
+    \begin{itemize}
+        \item \emph{Oracle-Free Phase \& Descent Gating:} \hlfix{Activate sag and level-carry terms only when proprioceptive \texttt{latch1 == 1 and latch2 == 1}. Instead of requiring an external planner's $z_{\text{ref},t}$, set $z_{\text{ref},t} \equiv \bar{z}_{t,\text{base}}$ (from the initial unguided clean estimate) and automatically gate $\lambda_z = 0$ on timesteps where the unguided chunk is descending ($\bar{z}_{t+k,\text{base}} - \bar{z}_{t,\text{base}} < -\epsilon_{\text{desc}}$ or $\bar{z}_{t,\text{base}} < z_{\text{low}}$).}
+        \item \emph{Non-Divergent Closed-Loop $\Delta z$ Estimation:} \hlfix{Compute $\Delta z$ online via low-pass filtered onboard vertical thrust/acceleration residual, $\hat{f}_{\text{load},z} = \frac{1}{2}\sum_{i=1}^2 \bigl(f_{\text{thrust},i,z} - m_{\text{uav}}(g + \ddot{z}_i)\bigr)$, giving $\Delta z = \operatorname{clip}(\operatorname{LPF}(\hat{f}_{\text{load},z})/k_p,\; 0,\; \Delta z_{\max})$ (or non-accumulating steady-state droop $\gamma \operatorname{LPF}(\max(0, z_{\text{cmd}}-z_{\text{actual}}))$; \textbf{never} accumulate $z_{\text{cmd}}-z_{\text{actual}}$, which diverges to $+\infty$ under PD control!).}
+    \end{itemize}
+    \item \textbf{Corrected LeRobot Flow-Matching Mechanics:} \hlfix{In Hugging Face \texttt{lerobot}'s \texttt{modeling\_smolvla.py}, flow time $t$ runs \textbf{backward} from $t=1.0$ (Gaussian noise $\epsilon$) to $t=0.0$ (clean action $A$): $x_t = t\epsilon + (1-t)A$, target velocity $u_t = \epsilon - A$, Euler step $x_{t+\Delta t} = x_t + \Delta t\,v_\theta$ ($\Delta t = -1/10$). Therefore, the exact 1-step clean estimate is:}
+    \begin{equation}
+        \hat{A} = x_t - t \cdot v_\theta(x_t, o, t) \qquad \text{\hlfix{(NOT $x_\tau + (1-\tau)v_\theta$, which recovers pure noise $\epsilon$!)}}
+    \end{equation}
+    \hlfix{To eliminate $\sigma^2$ axis distortion under \texttt{MEAN\_STD} normalization, compute and clip the guidance step in physical meters on active position dims \texttt{[:6]} first, then scale into normalized space: $\Delta\hat{A}_{\text{phys}} = -\operatorname{clip}(\eta\nabla_{\hat{A}}\Phi_{\text{coop}}(\hat{A}),\,\delta_{\max})$, $x_t[:6] \leftarrow x_t[:6] + \Delta\hat{A}_{\text{phys}}/\sigma[:6]$ (leaving latches \texttt{[6:8]} and padded dims \texttt{[8:32]} untouched). Apply guidance for $t \le 0.7$ to prevent early off-manifold drift. This is documented rigorously as a zeroth-order $O(H)$ gradient-guided flow approximation (not exact Boltzmann sampling), with physical step-size stability bound $\eta L_\Phi < 2$.}
+\end{itemize}
+
+\subsection{Single-Process Lockstep Runtime \& Colab A100 Discipline}
+
+\begin{itemize}
+    \item \textbf{Rates \& Determinism:} MuJoCo physics at \hlphys{500\,Hz ($\Delta t = 2$\,ms)}, SE(3) geometric controller at \hlphys{100\,Hz}, observations and policy decisions at \hlphys{10\,Hz}. Lockstep execution pauses physics during GPU inference for exact seed reproducibility.
+    \item \textbf{Rendering \& Concurrency Rules:} \hlfix{\texttt{MUJOCO\_GL=egl} verified locally and tested on Colab A100 on Day 1. Never \texttt{fork} Python workers sharing CUDA + EGL (deadlock risk). Run sequential single-process VLA evaluation on A100 ($\sim 4\text{--}5$\,s/rollout $\Rightarrow$ 60 rollouts in $\sim 4\text{--}5$\,min); use CPU multiprocessing strictly for Classical runs and data generation.}
+\end{itemize}
+
+\section{Data Acquisition, Pretrained Fine-Tuning, and Training Pipeline}
+
+\begin{enumerate}[label=(\alph*)]
+    \item \textbf{Pretrained Initialization + Fine-Tuning:} Zero-shot \texttt{lerobot/smolvla\_base} cannot fly underactuated 2-UAV trajectories, but initializing from the pretrained checkpoint preserves visual-language grounding (\texttt{"blue pad"} vs.\ \texttt{"red pad"}) and keeps demo requirements to 350--400 episodes.
+    \item \textbf{Chunk-Safe DART Automated Data Acquisition:} The privileged scripted expert generates \textbf{350--400 filtered episodes} (seeds \texttt{0..499}, disjoint from test seeds \texttt{1000--1009}/\texttt{2000--2009}), randomizing mass ($0.2\text{--}0.6$\,kg), beam offset ($\pm 0.22$\,m, $\pm 18^\circ$), and target pad.
+    \begin{itemize}
+        \item \hlfix{\textbf{Temporally Correlated DART + Vertical Carry Perturbations:} Inject low-frequency piecewise-constant nudges every 2--3 s (never i.i.d. step-by-step white noise, which corrupts 50-step chunks) \textbf{plus vertical carry-height perturbations ($\pm 15$ cm)} so sagged test-time states stay in-distribution for SmolVLA's latch/phase logic.}
+        \item \hlfix{\textbf{Chunk-Safe Re-Targeting:} To support Tier B mid-flight switches without corrupting 5.0\,s ($H=50$) chunks, $\sim 15\%$ of demos are dedicated re-targeting sub-episodes (or cleanly split at $t_{\text{sw}}$ into separate episodes so \textbf{zero} 50-step chunks cross a prompt change).}
+        \item \hlfix{\textbf{LeRobot v3 Pinning \& 95/5 Split:} Pin one exact \texttt{lerobot} version across local scripts and Colab (\texttt{LeRobotDataset.create/add\_frame/save\_episode/finalize}); split \textbf{95\% train / 5\% val} (online disjoint test seeds are the official test set --- no wasted 10\% offline test split).}
+    \end{itemize}
+    \item \textbf{Colab A100 Fine-Tuning Protocol:} Freeze SmolVLM2 ($\sim$350M); fine-tune Action Expert ($\sim$100M) with AdamW ($\text{lr}=10^{-4}$, cosine decay, \texttt{bfloat16}, batch size 64). \hlfix{\textbf{Colab I/O Rule:} Copy \texttt{dataset.tar} from Google Drive to local Colab SSD (\texttt{/content/dataset}) before training (never stream MP4s over Drive FUSE!).} Run a 1,000-step smoke test before the full \hlphys{20,000-step run ($\sim 4\text{--}5$\,h on A100, peak VRAM $\sim 12\text{--}16$\,GB)}, saving checkpoints to Drive every 2,500 steps. Default to 1 training seed (explicitly declared as a limitation).
+\end{enumerate}
+
+\section{Classical Approach \& Single Canonical Environment Contract}
+
+\textbf{Stack:} Oblique HSV Vision + Ray-Plane Homography + Virtual-Structure Min-Jerk Planner + Geometric SE(3) Tracking + Integral Compensator.
+
+\begin{enumerate}[label=(\alph*)]
+    \item \textbf{Perception (\hlfix{Owned by Dimas}):} HSV color segmentation of the blue/red pads and green/magenta beam endpoints on \texttt{cam\_top\_oblique} (identical camera streams and Tier B Gaussian noise as the VLA), followed by analytical ray-plane projection onto $z=z_{\text{table}}$ using known MuJoCo camera intrinsics/extrinsics.
+    \item \textbf{Planning \& SE(3) Control (\hlfix{Owned by Yoga}):} Conservative minimum-jerk waypoints with virtual-structure coupling ($p_{2}^{\text{des}} - p_{1}^{\text{des}} = d_{\text{nom}}$) feeding the shared 100\,Hz Lee et al.\ (2010) geometric $\mathrm{SE}(3)$ controller + verified X-4 mixer.
+    \item \textbf{Payload Adaptation \& Lyapunov/ISS Analysis:} Vertical integral compensator ($\hat{f}_z = k_I \int e_z\,dt$, activated on dual-latch; true mass unknown). \hlfix{The mathematical proof decomposes cable tension into constant load + bounded pendulum swing perturbation ($\|\tilde{d}_i(t)\|\le \delta$), derives the Routh--Hurwitz gain condition ($k_p k_d > m k_I$), proves ISS/ultimate boundedness under time-scale separation, and contrasts PD droop ($e_{ss}=m_{\text{obj}}g/2k_p$), integral zero-sag, and $\Phi_{\text{coop}}$ closed-loop $\Delta z$ contraction.}
+    \item \textbf{Reported Classical Variants:} \texttt{Classical-OpenCV} (official vision baseline) and \texttt{Classical-Privileged} (ground-truth oracle upper bound).
+\end{enumerate}
+
+\begin{warnbox}{Single Canonical Environment Contract (Zero Dual-Team Divergence)}
+\small
+To eliminate the serial Block 1 deadlock while strictly upholding EL4033's \textbf{Same-Scenario Protocol}: \textbf{Karol \& Bennaya} bootstrap and push the single canonical environment (\texttt{mikasa\_vla/assets/coop\_transport.xml}, \texttt{se3\_controller.py}, \texttt{coop\_env.py}, \texttt{configs/scenarios.yaml}, and frozen \texttt{BasePolicy.act(obs, prompt)} interface) on \texttt{main} in Phase 1 (4--6 Dec). \textbf{Yayat, Yoga, and Dimas} audit physics/gains and implement/run Classical modules \textbf{directly inside this same package} --- never in a separate MJCF scene.
+\end{warnbox}
+
+\section{Revised 19-Day Execution Schedule (4 -- 23 December 2026)}
+
+\begin{center}
+\footnotesize
+\renewcommand{\arraystretch}{1.15}
+\begin{tabularx}{\textwidth}{@{} >{\bfseries}p{1.85cm} X X >{\raggedright\arraybackslash}p{3.0cm} @{}}
+\toprule
+Phase / Dates & DL Track + Canonical Sim Bootstrap (Karol \& Bennaya) & Classical Track + Analysis + Packaging (Yayat, Yoga \& Dimas) & Hard Gate \\
+\midrule
+\hlfix{Phase 0--1} \newline 4--6 Dec \newline (3 days) &
+Update v2 plan PDF + metrics doc; clean \texttt{.venv}; upgrade \texttt{uav-controller} into canonical 2-UAV \texttt{coop\_transport.xml} (0.80\,kg, 0--6\,N, direct tendons, hurdle, 2 oblique cams), \texttt{se3\_controller.py}, \texttt{coop\_env.py}, \texttt{privileged\_expert.py}; test Colab A100 EGL + pinned \texttt{lerobot}; unit-test $\hat{A}=x_t-t v_t$ $\Phi_{\text{coop}}$. &
+Sync on shared \texttt{main} repo; Yayat audits MJCF/tendon/hurdle physics \& expert; Yoga audits SE(3) + integral gains \& begins Lyapunov/ISS proof; \hlfix{Dimas builds \texttt{OpenCVPolicy} on \texttt{cam\_top\_oblique}} + GenAI log setup. &
+\hlgate{Expert 10/10 on Tier A (clears hurdle); TWR $\ge 1.8$; zero snapping; Colab EGL + \texttt{lerobot} smoke-verified.} \\
+\midrule
+\hlfix{Phase 2} \newline 7--9 Dec \newline (3 days) &
+Generate 350--400 chunk-safe DART demos (low-freq nudges + carry-height perturbations + re-target sub-episodes); 95/5 split; upload \texttt{.tar} to Drive; 1k-step smoke train on Colab A100 SSD; verify $\Phi_{\text{coop}}$ + thrust-residual/LPF $\Delta z$ inside SmolVLA loop. &
+Yoga \& Dimas run \texttt{Classical-Privileged} \& \texttt{Classical-OpenCV} on full Tier A + Tier B; draft Problem Formulation, System Model \& SotA comparison table. &
+\hlgate{Dataset verified (zero chunk-crossing switches); Classical baselines done; $\Phi_{\text{coop}}$ smoke-tested.} \\
+\midrule
+\hlfix{Phase 3} \newline 10--13 Dec \newline (4 days) &
+Karol runs full 20k-step SmolVLA fine-tune ($\sim 4\text{--}5$\,h A100, ckpt every 2.5k) \& evaluates \texttt{V-Naive} (test $n_{\text{exec}}=5$ fallback if needed). Bennaya tunes $(\lambda_z,\lambda_{\text{sep}},\lambda_{\text{lev}},\eta)$ on 5 val seeds \& runs \texttt{V-Guided} on Tier A + Tier B. &
+Yoga finalizes Lyapunov/ISS + $\Delta z$ stability proof; Dimas builds IEEEtran skeleton, \texttt{plot\_results.py}, \texttt{record\_rollouts.py}, and Tier B camera-noise sweeps. &
+\hlgate{\texttt{V-Naive} latch SR $\ge 70\%$; \texttt{V-Guided} clearly beats \texttt{V-Naive} on hurdle/sag/tilt/sep.} \\
+\midrule
+\hlfix{Phase 4} \newline 14--16 Dec \newline (3 days) &
+Run T3 ablations (30 Tier A + 10 Tier B 0.8\,kg, \hlfix{incl. \texttt{V-Naive + Integral}}) + F3 sensitivity heatmap (4$\times$4 grid, 10 seeds). \emph{Stretch (only if ahead by 15 Dec):} lean 2-delay RTC latency test ($d\in\{0,2\}$). &
+Dimas generates final IEEE tables/figures \& side-by-side rollout clips (incl.\ failure modes from M9); team audits paired stats against raw CSV logs. &
+\hlgate{\textbf{All results \& figures frozen (16 Dec, 23:59).}} \\
+\midrule
+\hlfix{Phase 5} \newline 17--21 Dec \newline (5 days) &
+Write DL Methods, Training, Guidance Stability/Complexity, Ablation \& Discussion sections; record VLA clips. &
+Write Abstract, Intro/SotA, System Model, Classical Method, Lyapunov Proof, Conclusion; compile $\le 10$-page IEEE PDF, Contribution Table, GenAI Declaration, \texttt{README.md}, and $\le 4$-min YouTube video. &
+\hlgate{Draft PDF, Git repo \& unlisted YouTube video ready.} \\
+\midrule
+\hlhard{Final QA} \newline 22--23 Dec \newline (2 days) &
+Fresh-clone reproduction check; verify GenAI Declaration (-50\% guard), README (-10\% guard), PDF $\le 10.0$ pages, video $\le 4{:}00$, clickable links; submit \texttt{EL4033-Project-Group3.pdf} to Edunex before 23:59 WIB. &
+Joint academic/math audit \& sign-off. &
+\hlhard{Submitted before 23 Dec, 23:59 WIB.} \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\textbf{Updated Contingency Gates:} (i) If \texttt{V-Naive} Tier A latch SR $< 60\%$ on 11 Dec, switch $n_{\text{exec}}=10 \rightarrow 5$, expand latch capture radius to 12\,cm, add 100 targeted approach demos, and retrain 15k steps; (ii) RTC + latency sweep remains strictly optional until $\Phi_{\text{coop}}$ + T3 ablations freeze cleanly; (iii) if Phase 3 slips by 1--2 days, reduce F3 heatmap from $4\times 4$ to $3\times 3$ and absorb into 22--23 Dec buffer without cutting T3 \texttt{V-Naive + Integral}.
+
+\section{Rebalanced Ownership, Paper Budget \& Mandatory Guardrails}
+
+\begin{enumerate}[label=(\alph*)]
+    \item \textbf{Individual Ownership (Rebalanced for Parallelism \& Fair EL4033 Individual Grades):}
+    \begin{itemize}
+        \item \textbf{Karol (DL + Sim Bootstrap):} Canonical repo scaffold \& \texttt{uav-controller} upgrade, chunk-safe DART + LeRobot v3 dataset pipeline, Colab A100 fine-tuning/checkpointing, \texttt{V-Naive} evaluation, DL Methods/Training sections.
+        \item \textbf{Bennaya (DL + Evaluation):} Unified evaluation harness \& bias-free paired stats (\texttt{evaluate.py}, \texttt{stats.py}), corrected phase-gated $\Phi_{\text{coop}}$ guided sampler + thrust-residual/LPF $\Delta z$, guidance stability ($\eta L_\Phi < 2$)/complexity analysis, T3 ablation studies (incl.\ \texttt{V-Naive + Integral}), optional RTC stretch, Ablation/Discussion sections.
+        \item \textbf{Yayat (Classical --- Physics \& Expert):} MJCF scene \& unilateral tendon/hurdle physics verification, privileged expert refinement, 6-DoF + cable + sensor/noise/environment mathematical modeling, System Model section.
+        \item \textbf{Yoga (Classical --- Control \& Theory):} SE(3) geometric controller \& integral compensator gain tuning, Lyapunov/ISS + Routh--Hurwitz + $\Delta z$ stability proofs, \texttt{Classical-Privileged} evaluation, Classical Control \& Math Analysis sections.
+        \item \textbf{Dimas (Classical --- \hlfix{OpenCV Perception} \& Packaging):} \hlfix{\texttt{OpenCVPolicy} (HSV + oblique ray-plane homography), \texttt{Classical-OpenCV} evaluation \& Tier B camera-noise stress sweeps}, Problem Formulation \& SotA table, \texttt{scripts/plot\_results.py}, \texttt{scripts/record\_rollouts.py}, IEEEtran \LaTeX\ compilation, \texttt{README.md}, GenAI log consolidation, and $\le 4$-min YouTube video editing.
+    \end{itemize}
+    \item \textbf{Compact 10-Page IEEEtran Budget:} Maximum \hlfix{4 compact tables} in the PDF (\texttt{T1} Main Tier A + Paired Deltas, \texttt{T2} Tier B Stress, \texttt{T3} $\Phi_{\text{coop}}$ Ablation incl.\ \texttt{V-Naive + Integral}, \texttt{T4} SotA Comparison) + \hlfix{3 high-density figures} (\texttt{F1} Scene/Architecture, \texttt{F2} Time-series \texttt{V-Naive} vs.\ \texttt{V-Guided} over hurdle, \texttt{F3} $\lambda\times\eta$ Sensitivity Heatmap). Detailed per-cell and compute breakdowns live in GitHub \texttt{docs/}.
+    \item \textbf{Mandatory Guardrails (\hlhard{Deadline: 23 December 2026, 23:59 WIB via Edunex}):}
+    \begin{itemize}
+        \item \textbf{Report:} \hlhard{\texttt{EL4033-Project-Group3.pdf}}, IEEEtran two-column \LaTeX, \hlhard{max 10 pages (strict)} incl.\ figures, tables, Contribution Table (placed before References; names, NIMs, sections, code \& experiments), GenAI Declaration, clickable Git repo \& YouTube links, and References.
+        \item \textbf{GenAI Declaration:} \hlhard{Mandatory inside the PDF report} listing AI tools, purposes, and affected parts (\hlhard{50\% penalty if omitted}).
+        \item \textbf{Git Repo + README:} Full environment setup, code map, Drive/HF links for datasets \& checkpoints, reproduction commands with \texttt{scenarios.yaml} \& seeds (\hlhard{10\% penalty if missing; post-deadline commits ignored}).
+        \item \textbf{Video:} Public/unlisted YouTube video, \hlhard{max 4 minutes (strict)}, showing side-by-side MuJoCo rollouts (\texttt{C-CV} vs.\ \texttt{V-Naive} vs.\ \texttt{V-Guided}) including failure cases.
+    \end{itemize}
+\end{enumerate}
+
+\section{AI Coding Assistant Acceleration vs.\ Manual Verification}
+
+All GenAI usage is logged continuously in \texttt{docs/genai\_log.md} for the mandatory PDF GenAI Declaration.
+\begin{itemize}
+    \item \textbf{AI-Accelerated (High Leverage, Low Risk):} Gymnasium wrapper boilerplate, LeRobot v3 converter, Colab training/eval notebooks, evaluation CSV/stats runner, Matplotlib plots, IEEEtran table formatting, and \texttt{README.md} documentation.
+    \item \textbf{Mandatory Human Engineering \& Audit Gate:} Verifying 0.80\,kg X-4 inertia/TWR ($\ge 1.88$ at 1.0\,kg), unilateral tendon stiffness/damping, hurdle clearance height, oblique 256$\times$256 camera visibility (zero occlusion), SE(3) + integral gains, \hlfix{\texttt{lerobot} flow-matching sign $\hat{A}=x_t-t v_\theta$ + physical-space clipping + non-divergent $\Delta z$}, dataset chunk-consistency (zero mid-chunk prompt switches), line-by-line Lyapunov/ISS proof verification, and accurate GenAI Declaration.
+\end{itemize}
+
+\end{document}
