@@ -8,4 +8,5 @@ pandas>=2.2.0
 matplotlib>=3.8.0
 imageio>=2.34.0
 imageio-ffmpeg>=0.5.1
-lerobot[smolvla]>=0.4.0
+lerobot[smolvla,dataset]>=0.4.0
+av>=15.0,<16.0
