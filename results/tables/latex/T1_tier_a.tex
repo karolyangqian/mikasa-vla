@@ -1,0 +1,16 @@
+\begin{table*}[t]
+\centering
+\caption{Main Tier A Results (Pooled $n=60$ Paired Rollouts per Method; Carry Metrics Across All Dual-Latched Episodes).}
+\label{tab:tier_a}
+\footnotesize
+\begin{tabular}{@{}lcccccccc@{}}
+\toprule
+Method & SR (\%) [95\% CI] & Place. (cm) & Sep. (cm) & Tilt ($^\circ$) & Imb. (\%) & Sag (cm) & Time (s) & Compute (ms) \\
+\midrule
+C-Priv (oracle) & 100.0 [94.0, 100.0] & 3.51 $\pm$ 1.30 & 0.00 $\pm$ 0.00 & 0.01 $\pm$ 0.00 & 0.0 $\pm$ 0.0 & 4.74 $\pm$ 0.64 & 14.7 $\pm$ 0.0 & 0.02 $\pm$ 0.00 \\
+C-CV & \textbf{100.0 [94.0, 100.0]} & \textbf{3.66 $\pm$ 1.37} & 0.14 $\pm$ 0.00 & \textbf{0.01 $\pm$ 0.01} & \textbf{0.0 $\pm$ 0.0} & \textbf{4.75 $\pm$ 0.63} & 14.7 $\pm$ 0.0 & 0.05 $\pm$ 0.01 \\
+V-Naive & 31.7 [21.3, 44.2] & 4.09 $\pm$ 1.63 & 0.22 $\pm$ 0.06 & 0.39 $\pm$ 0.32 & 0.8 $\pm$ 0.7 & 15.81 $\pm$ 8.02 & 13.8 $\pm$ 0.5 & 385.13 $\pm$ 10.48 \\
+V-Guided & 95.0 [86.3, 98.3] & 3.95 $\pm$ 1.95 & \textbf{0.13 $\pm$ 0.03} & 0.29 $\pm$ 0.23 & 0.4 $\pm$ 0.4 & 13.59 $\pm$ 4.43 & \textbf{13.5 $\pm$ 0.7} & 383.75 $\pm$ 3.93 \\
+\bottomrule
+\end{tabular}
+\end{table*}

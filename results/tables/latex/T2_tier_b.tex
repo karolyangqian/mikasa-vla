@@ -1,0 +1,20 @@
+\begin{table}[t]
+\centering
+\caption{Tier B Held-Out Stress Robustness ($n=10$/Condition; Cell Format: SR\% / Carry Sag cm).}
+\label{tab:tier_b}
+\scriptsize
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+Condition & C-Priv & C-CV & V-Naive & V-Guided \\
+\midrule
+Tier A ref. (pooled) & 100\% / 4.7 & 100\% / 4.8 & 32\% / 15.8 & 95\% / 13.6 \\
+\midrule
+OOD Mass 0.8 kg & 100\% / 6.4 & 100\% / 6.4 & 0\% / 26.9 & 0\% / 28.4 \\
+OOD Mass 1.0 kg & 100\% / 7.2 & 100\% / 7.2 & 0\% / 17.8 & 0\% / 39.9 \\
+OOD Offset $\pm 0.30$ m / $\pm 25^\circ$ & 100\% / 4.6 & 100\% / 4.7 & 0\% / 13.2 & 90\% / 13.5 \\
+Mid-Flight Pad Switch & 100\% / 4.8 & 100\% / 4.8 & 0\% / 13.5 & 100\% / 13.6 \\
+Camera Noise L1 ($\sigma=0.02$) & -- & 100\% / 4.6 & 0\% / 13.8 & 80\% / 13.7 \\
+Camera Noise L2 ($\sigma=0.05$) & -- & 100\% / 4.6 & 0\% / 13.4 & 80\% / 13.5 \\
+\bottomrule
+\end{tabular}
+\end{table}
