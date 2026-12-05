@@ -9,7 +9,7 @@ description = "MIKASA-VLA: Cooperative 2-UAV Cable-Suspended Transport with Phys
 readme = "README.md"
 requires-python = ">=3.10"
 dependencies = [
-    "mujoco>=3.1.0",
+    "mujoco>=3.1.0,<4.0.0",
     "gymnasium>=1.0.0",
     "numpy>=1.26.0",
     "scipy>=1.13.0",

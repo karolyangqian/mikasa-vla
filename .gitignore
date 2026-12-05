@@ -16,6 +16,10 @@ dist/
 *.tar.gz
 *.mp4
 *.gif
+*.safetensors
+*.pt
+*.pth
+*.parquet
 
 # LaTeX intermediate files
 *.aux
