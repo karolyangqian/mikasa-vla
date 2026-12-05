@@ -15,6 +15,7 @@ dist/
 *.tar
 *.tar.gz
 *.mp4
+!results/videos/*.mp4
 *.gif
 *.safetensors
 *.pt
