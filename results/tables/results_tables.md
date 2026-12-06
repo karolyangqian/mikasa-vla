@@ -2,7 +2,7 @@
 
 ### T1. Main Results — Tier A Pooled (n = 60 paired rollouts/method)
 
-| Method | SR (%) [95% CI] | Placement (cm) | Sep. err. (cm) | Max tilt (deg) | Tension imb. (%) | Sag (cm) | Time (s) | Compute (ms) |
+| Method | SR (%) [95% CI] | Placement (cm) | Sep. err. (cm) | Max tilt (deg) | Tension imb. (%) | Droop M6 (cm) | Time (s) | Compute (ms) |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
 | C-Priv (oracle) | 100.0 [94.0, 100.0] | 3.51 ± 1.30 | 0.00 ± 0.00 | 0.01 ± 0.00 | 0.0 ± 0.0 | 4.74 ± 0.64 | 14.7 ± 0.0 | 0.02 ± 0.00 |
 | C-CV | **100.0 [94.0, 100.0]** | **3.66 ± 1.37** | 0.14 ± 0.00 | **0.01 ± 0.01** | **0.0 ± 0.0** | **4.75 ± 0.63** | 14.7 ± 0.0 | 0.05 ± 0.01 |
@@ -11,7 +11,7 @@
 
 ### T1b. Paired Comparisons — Tier A Pooled (Δ = A − B on shared seeds)
 
-| Comparison (A vs B) | ΔSR (pp) | McNemar b / c | p-value | ΔSep. (cm) [95% CI] | ΔTilt (deg) [95% CI] | ΔSag (cm) [95% CI] | Pairs (carry/succ) |
+| Comparison (A vs B) | ΔSR (pp) | McNemar b / c | p-value | ΔSep. (cm) [95% CI] | ΔTilt (deg) [95% CI] | ΔM6 (cm) [95% CI] | Pairs (carry/succ) |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
 | V-Guided vs V-Naive | +63.3 | 39 / 1 | <0.001 | -0.09 [-0.10, -0.07] | -0.09 [-0.18, -0.02] | -2.22 [-3.25, -1.25] | 60 / 18 |
 | V-Guided vs C-CV | -5.0 | 0 / 3 | 0.250 | -0.01 [-0.02, -0.00] | +0.28 [0.23, 0.34] | +8.84 [7.91, 9.81] | 60 / 57 |
@@ -37,7 +37,7 @@
 | V-Naive | 0 | 40 | 0 | 0 | 0 | 1 | 0 |
 | V-Guided | 0 | 0 | 0 | 0 | 0 | 3 | 0 |
 
-### T2. Tier B Held-Out Stress & Robustness (n = 10 seeds/condition; format: SR% / Sag cm)
+### T2. Tier B Held-Out Stress & Robustness (n = 10 seeds/condition; format: SR% / Droop M6 cm)
 
 | Condition | C-Priv | C-CV | V-Naive | V-Guided |
 | :--- | :---: | :---: | :---: | :---: |
@@ -46,12 +46,21 @@
 | OOD Mass 1.0 kg | 100% / 7.2 | 100% / 7.2 | 0% / 17.8 | 0% / 39.9 |
 | OOD Offset ± 0.30 m / ± 25° | 100% / 4.6 | 100% / 4.7 | 0% / 13.2 | 90% / 13.5 |
 | Mid-Flight Pad Switch | 100% / 4.8 | 100% / 4.8 | 0% / 13.5 | 100% / 13.6 |
-| Camera Noise L1 (σ=0.02) | — | 100% / 4.6 | 0% / 13.8 | 80% / 13.7 |
-| Camera Noise L2 (σ=0.05) | — | 100% / 4.6 | 0% / 13.4 | 80% / 13.5 |
+| Camera Noise L1 (σ=0.02) | N/A† | 100% / 4.6 | 0% / 13.8 | 80% / 13.7 |
+| Camera Noise L2 (σ=0.05) | N/A† | 100% / 4.6 | 0% / 13.4 | 80% / 13.5 |
 
-### T3. Φ_coop Ablation (Tier A n = 30 paired + Tier B 0.8 kg n = 10)
+**M9 Failure Mode Counts (Tier B):**
 
-| Variant | SR Tier A (%) [CI] | Sep. (cm) | Tilt (deg) | Sag (cm) | Imb. (%) | SR Tier B 0.8kg (%) | Overhead (ms) |
+| Method | missed_latch | hurdle_collision | drop_unlatch | wrong_pad | uav_collision | placement_oob | timeout |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| C-Priv | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| C-CV | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| V-Naive | 0 | 40 | 0 | 0 | 0 | 0 | 20 |
+| V-Guided | 0 | 20 | 0 | 0 | 0 | 5 | 0 |
+
+### T3. Φ_coop Ablation (Tier A seeds 1000..1004 n = 30 + Tier B 0.8 kg n = 10)
+
+| Variant | SR Tier A (%) [CI] | Sep. (cm) | Tilt (deg) | Droop M6 (cm) | Imb. (%) | SR Tier B 0.8kg (%) | Hook (ms) |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
 | V-Naive | 33.3 [19.2, 51.2] | 0.22 ± 0.06 | 0.45 ± 0.38 | 15.80 ± 8.11 | 0.8 ± 0.7 | 0% | 0.00 |
 | V-Naive+Int | 93.3 [78.7, 98.2] | 0.19 ± 0.02 | 0.24 ± 0.16 | 5.04 ± 0.56 | 0.4 ± 0.5 | 80% | 0.00 |

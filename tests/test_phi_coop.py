@@ -16,6 +16,18 @@ from mikasa_vla.policies.privileged_expert import PrivilegedExpertPolicy
 from mikasa_vla.policies.smolvla_policy import guided_euler_sample
 
 
+def test_lipschitz_bound_and_contraction_margin():
+    """Verify corrected spectral bound L_Phi = max(0.5*lam_z, 2*lam_lev + 2*lam_sep)."""
+    cfg = PhiCoopConfig(lambda_z=6.0, lambda_sep=2.0, lambda_lev=2.0, eta=0.10)
+    assert np.isclose(cfg.lipschitz_constant(), 8.0, atol=1e-12)
+    assert np.isclose(cfg.stability_margin(), 2.50, atol=1e-12)
+
+    # Collective z mode dominates when 0.5*lambda_z > 2*lambda_lev + 2*lambda_sep
+    cfg_z = PhiCoopConfig(lambda_z=20.0, lambda_sep=1.0, lambda_lev=1.0, eta=0.10)
+    assert np.isclose(cfg_z.lipschitz_constant(), 10.0, atol=1e-12)
+    assert np.isclose(cfg_z.stability_margin(), 2.0, atol=1e-12)
+
+
 def test_lerobot_flow_matching_clean_estimate_identity():
     """Verify A_hat = x_t - t * v_t recovers exact A (and old v1 formula recovers pure noise)."""
     rng = np.random.default_rng(0)

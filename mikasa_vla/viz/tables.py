@@ -113,18 +113,18 @@ def _build_t1_tier_a(df_a: pd.DataFrame) -> tuple[str, str]:
     md_lines = [
         "### T1. Main Results — Tier A Pooled (n = 60 paired rollouts/method)",
         "",
-        "| Method | SR (%) [95% CI] | Placement (cm) | Sep. err. (cm) | Max tilt (deg) | Tension imb. (%) | Sag (cm) | Time (s) | Compute (ms) |",
+        "| Method | SR (%) [95% CI] | Placement (cm) | Sep. err. (cm) | Max tilt (deg) | Tension imb. (%) | Droop M6 (cm) | Time (s) | Compute (ms) |",
         "| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |",
     ]
     tex_lines = [
         r"\begin{table*}[t]",
         r"\centering",
-        r"\caption{Main Tier A Results (Pooled $n=60$ Paired Rollouts per Method; Carry Metrics Across All Dual-Latched Episodes).}",
+        r"\caption{Main Tier A Results (Pooled $n=60$ Paired Rollouts per Method; Carry Metrics Across All Dual-Latched Episodes). M6 Reports Inner-Loop UAV Vertical PD Droop.}",
         r"\label{tab:tier_a}",
         r"\footnotesize",
         r"\begin{tabular}{@{}lcccccccc@{}}",
         r"\toprule",
-        r"Method & SR (\%) [95\% CI] & Place. (cm) & Sep. (cm) & Tilt ($^\circ$) & Imb. (\%) & Sag (cm) & Time (s) & Compute (ms) \\",
+        r"Method & SR (\%) [95\% CI] & Place. (cm) & Sep. (cm) & Tilt ($^\circ$) & Imb. (\%) & Droop M6 (cm) & Time (s) & Compute (ms) \\",
         r"\midrule",
     ]
 
@@ -169,7 +169,7 @@ def _build_t1b_paired(df_a: pd.DataFrame) -> tuple[str, str]:
     md_lines = [
         "### T1b. Paired Comparisons — Tier A Pooled (Δ = A − B on shared seeds)",
         "",
-        "| Comparison (A vs B) | ΔSR (pp) | McNemar b / c | p-value | ΔSep. (cm) [95% CI] | ΔTilt (deg) [95% CI] | ΔSag (cm) [95% CI] | Pairs (carry/succ) |",
+        "| Comparison (A vs B) | ΔSR (pp) | McNemar b / c | p-value | ΔSep. (cm) [95% CI] | ΔTilt (deg) [95% CI] | ΔM6 (cm) [95% CI] | Pairs (carry/succ) |",
         "| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |",
     ]
     tex_lines = [
@@ -180,7 +180,7 @@ def _build_t1b_paired(df_a: pd.DataFrame) -> tuple[str, str]:
         r"\footnotesize",
         r"\begin{tabular}{@{}lccccccc@{}}",
         r"\toprule",
-        r"Comparison ($A$ vs.\ $B$) & $\Delta$SR (pp) & $b / c$ & $p$-val & $\Delta$Sep (cm) [95\% CI] & $\Delta$Tilt ($^\circ$) [95\% CI] & $\Delta$Sag (cm) [95\% CI] & $n_{\text{carry}}/n_{\text{succ}}$ \\",
+        r"Comparison ($A$ vs.\ $B$) & $\Delta$SR (pp) & $b / c$ & $p$-val & $\Delta$Sep (cm) [95\% CI] & $\Delta$Tilt ($^\circ$) [95\% CI] & $\Delta$M6 (cm) [95\% CI] & $n_{\text{carry}}/n_{\text{succ}}$ \\",
         r"\midrule",
     ]
 
@@ -210,7 +210,7 @@ def _build_t1b_paired(df_a: pd.DataFrame) -> tuple[str, str]:
 def _build_t2_tier_b(df_a: pd.DataFrame | None, df_b: pd.DataFrame) -> tuple[str, str]:
     methods = TIER_A_ORDER
     md_lines = [
-        "### T2. Tier B Held-Out Stress & Robustness (n = 10 seeds/condition; format: SR% / Sag cm)",
+        "### T2. Tier B Held-Out Stress & Robustness (n = 10 seeds/condition; format: SR% / Droop M6 cm)",
         "",
         "| Condition | " + " | ".join(methods) + " |",
         "| :--- | " + " | ".join([":---:"] * len(methods)) + " |",
@@ -218,7 +218,7 @@ def _build_t2_tier_b(df_a: pd.DataFrame | None, df_b: pd.DataFrame) -> tuple[str
     tex_lines = [
         r"\begin{table}[t]",
         r"\centering",
-        r"\caption{Tier B Held-Out Stress Robustness ($n=10$/Condition; Cell Format: SR\% / Carry Sag cm).}",
+        r"\caption{Tier B Held-Out Stress Robustness ($n=10$/Condition; Cell Format: SR\% / Droop M6 cm).}",
         r"\label{tab:tier_b}",
         r"\scriptsize",
         r"\begin{tabular}{@{}lcccc@{}}",
@@ -227,32 +227,40 @@ def _build_t2_tier_b(df_a: pd.DataFrame | None, df_b: pd.DataFrame) -> tuple[str
         r"\midrule",
     ]
 
-    def _cell(df: pd.DataFrame | None, method: str, is_noise: bool) -> str:
+    def _cell(df: pd.DataFrame | None, method: str, is_noise: bool, latex: bool) -> str:
         if is_noise and method == "C-Priv":
-            return "—"
+            return r"N/A$^\dagger$" if latex else "N/A†"
         if df is None or len(df) == 0:
-            return "—"
+            return "--" if latex else "—"
         sub = df[df["method"] == method]
         if len(sub) == 0:
-            return "—"
+            return "--" if latex else "—"
         s = summarize_method_df(sub)
-        return f"{s['sr_pct']:.0f}% / {_fmt_num(s['sag_mean_cm'], 1)}"
+        pct = rf"{s['sr_pct']:.0f}\%" if latex else f"{s['sr_pct']:.0f}%"
+        return f"{pct} / {_fmt_num(s['sag_mean_cm'], 1)}"
 
     # Reference row from Tier A
-    ref_cells = [_cell(df_a, m, False) for m in methods]
-    md_lines.append("| Tier A reference (pooled) | " + " | ".join(ref_cells) + " |")
-    tex_lines.append("Tier A ref. (pooled) & " + " & ".join(_to_tex(c) for c in ref_cells) + r" \\")
+    ref_md = [_cell(df_a, m, False, False) for m in methods]
+    ref_tex = [_cell(df_a, m, False, True) for m in methods]
+    md_lines.append("| Tier A reference (pooled) | " + " | ".join(ref_md) + " |")
+    tex_lines.append("Tier A ref. (pooled) & " + " & ".join(ref_tex) + r" \\")
     tex_lines.append(r"\midrule")
 
     for cond_key, cond_label in TIER_B_CONDITIONS:
         is_noise = "cam_noise" in cond_key
         sub_c = df_b[df_b["condition"] == cond_key]
-        cells = [_cell(sub_c, m, is_noise) for m in methods]
+        cells_md = [_cell(sub_c, m, is_noise, False) for m in methods]
+        cells_tex = [_cell(sub_c, m, is_noise, True) for m in methods]
         clean_md_label = cond_label.replace("$", "").replace(r"\pm", "±").replace(r"^\circ", "°").replace(r"\sigma", "σ")
-        md_lines.append(f"| {clean_md_label} | " + " | ".join(cells) + " |")
-        tex_lines.append(f"{cond_label} & " + " & ".join(_to_tex(c) for c in cells) + r" \\")
+        md_lines.append(f"| {clean_md_label} | " + " | ".join(cells_md) + " |")
+        tex_lines.append(f"{cond_label} & " + " & ".join(cells_tex) + r" \\")
 
-    tex_lines += [r"\bottomrule", r"\end{tabular}", r"\end{table}"]
+    tex_lines += [
+        r"\bottomrule",
+        r"\multicolumn{5}{@{}l@{}}{\tiny $^\dagger$\texttt{C-Priv} reads ground-truth state directly and is invariant to RGB pixel noise.}",
+        r"\end{tabular}",
+        r"\end{table}",
+    ]
     return "\n".join(md_lines), "\n".join(tex_lines)
 
 
@@ -261,20 +269,20 @@ def _build_t3_ablations(df_abl: pd.DataFrame) -> tuple[str, str]:
     ordered = [m for m in ABLATION_ORDER if m in present] + [m for m in present if m not in ABLATION_ORDER]
 
     md_lines = [
-        "### T3. Φ_coop Ablation (Tier A n = 30 paired + Tier B 0.8 kg n = 10)",
+        "### T3. Φ_coop Ablation (Tier A seeds 1000..1004 n = 30 + Tier B 0.8 kg n = 10)",
         "",
-        "| Variant | SR Tier A (%) [CI] | Sep. (cm) | Tilt (deg) | Sag (cm) | Imb. (%) | SR Tier B 0.8kg (%) | Overhead (ms) |",
+        "| Variant | SR Tier A (%) [CI] | Sep. (cm) | Tilt (deg) | Droop M6 (cm) | Imb. (%) | SR Tier B 0.8kg (%) | Hook (ms) |",
         "| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |",
     ]
     tex_lines = [
         r"\begin{table*}[t]",
         r"\centering",
-        r"\caption{$\Phi_{\text{coop}}$ Component Ablation and \texttt{V-Naive+Int} Inner-Loop Control Comparison.}",
+        r"\caption{$\Phi_{\text{coop}}$ Component Ablation and \texttt{V-Naive+Int} Inner-Loop Control Comparison (Tier A Seeds \texttt{1000..1004}, $n=30$; Tier B $0.8$\,kg, $n=10$).}",
         r"\label{tab:ablation}",
         r"\footnotesize",
         r"\begin{tabular}{@{}lccccccc@{}}",
         r"\toprule",
-        r"Variant & Tier A SR (\%) [95\% CI] & Sep. (cm) & Tilt ($^\circ$) & Sag (cm) & Imb. (\%) & Tier B 0.8\,kg (\%) & Overhead (ms) \\",
+        r"Variant & Tier A SR (\%) [95\% CI] & Sep. (cm) & Tilt ($^\circ$) & Droop M6 (cm) & Imb. (\%) & Tier B 0.8\,kg (\%) & Hook (ms) \\",
         r"\midrule",
     ]
 
@@ -361,6 +369,21 @@ def generate_all_tables(
         (tex_dir / "T2_tier_b.tex").write_text(t2_tex, encoding="utf-8")
         md_sections += [t2_md, ""]
         generated["T2_tier_b"] = str(tex_dir / "T2_tier_b.tex")
+
+        # Also append Tier B M9 failure breakdown to Markdown
+        fail_cols = ["missed_latch", "hurdle_collision", "drop_unlatch", "wrong_pad", "uav_collision", "placement_oob", "timeout"]
+        b_methods = [m for m in TIER_A_ORDER if m in set(df_b["method"])]
+        m9_b_lines = [
+            "**M9 Failure Mode Counts (Tier B):**",
+            "",
+            "| Method | " + " | ".join(fail_cols) + " |",
+            "| :--- | " + " | ".join([":---:"] * len(fail_cols)) + " |",
+        ]
+        for m in b_methods:
+            sub_f = df_b[(df_b["method"] == m) & (df_b["success"] == 0)]
+            vc = sub_f["failure_mode"].value_counts().to_dict()
+            m9_b_lines.append(f"| {m} | " + " | ".join(str(int(vc.get(fc, 0))) for fc in fail_cols) + " |")
+        md_sections += m9_b_lines + [""]
 
     if df_abl is not None and len(df_abl) > 0:
         t3_md, t3_tex = _build_t3_ablations(df_abl)

@@ -1,7 +1,7 @@
 # MIKASA-VLA
 
 **Multi-UAV Imitation and Kinetic-Aware Sampling Architecture**  
-**EL4033 Robotics — Institut Teknologi Bandung (Group 3: Karol, Bennaya, Yayat, Yoga, Dimas)**
+**EL4033 Robotics — Institut Teknologi Bandung (Group 3: Karol, Bennaya, Yayat, Gregorius Yoga Robianto, Dimas)**
 
 MIKASA-VLA benchmarks classical geometric $\mathrm{SE}(3)$ control (`C-Priv`, `C-CV`) against a fine-tuned **SmolVLA (450M)** vision-language-action policy (`V-Naive`, `V-Naive+Int`) and our training-free test-time kinetic-aware flow-matching sampler (**`V-Guided` / $\Phi_{\text{coop}}$**) for dual-quadrotor slung-beam transport in **MuJoCo (`3.17.0`)**.
 
@@ -19,7 +19,7 @@ MIKASA-VLA benchmarks classical geometric $\mathrm{SE}(3)$ control (`C-Priv`, `C
 ## Architecture Overview
 
 - **Physics & Control (`mikasa_vla/assets/`, `mikasa_vla/controllers/`, `mikasa_vla/envs/`):**
-  - `500 Hz` MuJoCo dynamics, `100 Hz` Lee et al. geometric $\mathrm{SE}(3)$ tracker with toggleable vertical integral compensator ($k_{I,z}=24.0$, Routh--Hurwitz stable $<126.0$), and `10 Hz` policy interface (`8-D` action: two 3-D waypoints + two Schmitt-hysteresis latch commands; `20-D` noisy proprioceptive state; two fixed oblique `256x256` RGB cameras).
+  - `500 Hz` MuJoCo dynamics, `100 Hz` Lee et al. geometric $\mathrm{SE}(3)$ tracker with toggleable vertical integral compensator ($k_{I,z}=24.0$, Routh--Hurwitz stable $<126.0$ unloaded / $<77.54$ at $1.0\text{ kg}$ load), and `10 Hz` policy interface (`8-D` action: two 3-D waypoints + two Schmitt-hysteresis latch commands; `20-D` noisy proprioceptive state; two fixed oblique `256x256` RGB cameras).
   - Dual `0.80 kg` symmetric X-4 quadrotors (`48 N` collective thrust; `TWR=1.88` at `1.0 kg` payload), unilateral spatial tendon tethers (`L=0.45 m`, `k=700 N/m`, `b=18 N·s/m`), rigid `0.25 m` hurdle at `x=0`, and language-conditioned Blue/Red delivery pads.
 - **Classical & Deep-Learning Policies (`mikasa_vla/policies/`, `mikasa_vla/guidance/`):**
   - `C-Priv` & `C-CV`: Shared 5-stage minimum-jerk virtual-structure planner + integral $\mathrm{SE}(3)$ fed by oracle state or `OpenCVPolicy` HSV centroids + oblique ray-plane projection homography.
@@ -41,7 +41,7 @@ pip install -r requirements-local.txt   # pins mujoco==3.17.0 for exact simulato
 pip install -e . --no-deps
 ```
 
-Verify all `23` unit and closed-loop MuJoCo tests:
+Verify all `24` unit and closed-loop MuJoCo tests:
 
 ```bash
 PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 MUJOCO_GL=egl .venv/bin/pytest -v
@@ -88,8 +88,8 @@ MUJOCO_GL=egl .venv/bin/python scripts/run_experiment_suite.py \
 
 MUJOCO_GL=egl .venv/bin/python scripts/plot_results.py \
   --out_dir results/figures \
-  --trace_naive outputs/colab_run/traces/V-Naive_A_m0.6_blue_s1000.csv \
-  --trace_guided outputs/colab_run/traces/V-Guided_A_m0.6_blue_s1000.csv \
+  --trace_naive results/traces/V-Naive_A_m0.6_blue_s1000.csv \
+  --trace_guided results/traces/V-Guided_A_m0.6_blue_s1000.csv \
   --sensitivity_csv results/csv/sensitivity.csv
 ```
 
@@ -106,8 +106,8 @@ cd docs && pdflatex EL4033-Project-Group3.tex && pdflatex EL4033-Project-Group3.
 mikasa-vla/
 ├── configs/scenarios.yaml                 # Fixed Tier A & Tier B scenario matrix & seeds
 ├── docs/
-│   ├── EL4033-Project-Group3.tex          # 6-page IEEE two-column final report source
-│   ├── EL4033-Project-Group3.pdf          # Compiled final submission PDF
+│   ├── EL4033-Project-Group3.tex          # 8-page IEEE two-column final report source
+│   ├── EL4033-Project-Group3.pdf          # Compiled final submission PDF (8 pages <= 10 limit)
 │   ├── experiment-metrics-and-tables.md   # Canonical CSV schema & statistical protocol
 │   ├── genai_log.md                       # Mandatory EL4033 GenAI usage log
 │   └── MIKASA-VLA_Execution_Plan_Revised.pdf
@@ -124,7 +124,9 @@ mikasa-vla/
 ├── results/
 │   ├── csv/                               # Canonical verified eval CSVs (940 total rollouts)
 │   ├── figures/                           # F1, F2, F3 (300 DPI PNG + vector PDF)
-│   └── tables/                            # Generated Markdown + IEEE LaTeX tables
+│   ├── tables/                            # Generated Markdown + IEEE LaTeX tables
+│   ├── traces/                            # Paired 0.6 kg rollout time-series traces
+│   └── videos/                            # 4 synchronized side-by-side MP4 rollout videos
 ├── scripts/                               # CLI entrypoints
-└── tests/                                 # 23 automated unit + closed-loop MuJoCo tests
+└── tests/                                 # 24 automated unit + closed-loop MuJoCo tests
 ```

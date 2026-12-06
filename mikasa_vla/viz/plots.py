@@ -158,7 +158,7 @@ def plot_f2_rollout_timeseries(
             hurdle_height_cm,
             f"Hurdle top ({hurdle_height_cm:.0f} cm)",
         ),
-        (axes[1], df_b["sag_cm"], df_g["sag_cm"], "Payload Sag\n(cm)", None, None),
+        (axes[1], df_b["sag_cm"], df_g["sag_cm"], "PD Droop M6\n(cm)", None, None),
         (axes[2], df_b["sep_err_cm"], df_g["sep_err_cm"], "Sep. Error\n(cm)", None, None),
         (axes[3], df_b["tilt_deg"], df_g["tilt_deg"], "Beam Tilt\n(deg)", 10.0, "Tilt limit (10°)"),
     ]

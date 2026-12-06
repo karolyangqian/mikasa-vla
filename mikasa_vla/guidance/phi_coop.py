@@ -68,7 +68,7 @@ class ActionNormalizer:
 
 @dataclass
 class PhiCoopConfig:
-    # Core weights (balanced eigenvalues: 0.5*lam_z=3.0, 2*lam_sep=4.0, 2*lam_lev=4.0; eta*L_Phi=0.7<2)
+    # Core weights (collective z: 0.5*lam_z=3.0; differential z: 2*lam_lev+2*lam_sep=8.0; eta*L_Phi=0.8<2)
     lambda_z: float = 6.0
     lambda_sep: float = 2.0
     lambda_lev: float = 2.0
@@ -110,8 +110,13 @@ class PhiCoopConfig:
         return w
 
     def lipschitz_constant(self) -> float:
-        """Upper bound L_Phi on the physical Hessian spectral norm of Phi_coop."""
-        return float(max(0.5 * self.lambda_z + 2.0 * self.lambda_lev, 2.0 * self.lambda_sep))
+        """Upper bound L_Phi on the physical Hessian spectral norm of Phi_coop on r_k >= d_nom / 2.
+
+        Phi_sag acts strictly along the collective vertical mode (z1 + z2), which is orthogonal to
+        both Phi_lev and Phi_sep; the latter two couple along the differential vertical mode (z1 - z2),
+        giving spectral norm bound max(0.5 * lambda_z, 2 * lambda_lev + 2 * lambda_sep).
+        """
+        return float(max(0.5 * self.lambda_z, 2.0 * self.lambda_lev + 2.0 * self.lambda_sep))
 
     def stability_margin(self) -> float:
         """Theoretical contraction margin 2 / (eta * L_Phi); > 1.0 guarantees stability."""
