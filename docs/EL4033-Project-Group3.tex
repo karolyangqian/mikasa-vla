@@ -111,7 +111,7 @@ C-CV caches the initial estimates. When a mask is missing, it substitutes the no
 Both planners parse the requested color and use synchronized minimum-jerk segments. They approach the eyelets, descend and latch, lift to a nominal 0.90\,m cruise height, cross the hurdle, then lower and release the beam. A changed instruction redirects the planner to the other pad.
 
 \subsection{Flight controller}
-Each drone has a geometric tracker based on Lee et al.~\cite{lee2010geometric}. We use $e_p=p-p_d$ and $e_v=v-v_d$. The position error norm is limited to 0.45\,m. The smoothed waypoint velocity is limited to 1.5\,m/s. With zero feedforward acceleration, the commanded force and latched integral update are
+Each drone has a geometric tracker based on Lee et al.~\cite{lee2010geometric}. We use $e_p=p-p_d$ and $e_v=v-v_d$. The position error norm is limited to 0.45\,m. The planner updates positions at 10\,Hz. The tracker holds each position between updates and sets $v_d=0$ and feedforward acceleration to zero. At each 100\,Hz tick, the commanded force and latched integral update are
 \begin{equation}
 \begin{aligned}
 F_d&=-K_pe_p-K_ve_v+mge_3+F_{I,z}e_3,\\
@@ -150,9 +150,9 @@ The upward thrust component $f_{i,z}$ supports the vehicle, accelerates it and c
 \hat F=\left[\tfrac12\sum_{i=1}^{2}
 \big(f_{i,z}-m_i(g+a_{i,z})\big)\right]_+ .
 \end{equation}
-Simulation estimates vertical acceleration by differencing noisy vertical velocities at 100\,Hz. An onboard IMU would instead require rotating specific force into world coordinates and subtracting $g$ from its vertical component.
+We estimate $a_{i,z}$ by differencing raw MuJoCo vertical velocities at 100\,Hz. The Gaussian velocity noise in Section II-C enters the policy state separately. For $f_{i,z}$ we project the collective thrust command onto world vertical before individual rotor clipping. Motor saturation can therefore bias the residual. An onboard IMU would instead require rotating specific force into world coordinates and subtracting $g$ from its vertical component.
 
-At 10\,Hz we update $\bar F^+=0.75\bar F+0.25\hat F$ and compute $\Delta z=\operatorname{clip}(\bar F^+/K_{p,z},0,0.42)$\,m. The estimate resets when the vehicles unlatch. Filtering reduces the effect of velocity noise but delays the response when cables first tighten.
+At 10\,Hz we update $\bar F^+=0.75\bar F+0.25\hat F$ and compute $\Delta z=\operatorname{clip}(\bar F^+/K_{p,z},0,0.42)$\,m. When either latch opens, the correction becomes zero and the stored load halves at each update. Filtering smooths transients but delays the response when the cables tighten.
 
 \subsection{Correcting the predicted waypoints}
 We convert the estimated positions back to meters. At the first active step ($t\leq0.70$) we store the predicted mean height profile $z^0_k$. For predicted positions $p_{1,k},p_{2,k}$ with mean height $\bar z_k$, define three errors:
@@ -169,36 +169,102 @@ The penalty for a sequence of $H=50$ actions is
 \end{equation}
 We use weights $(\lambda_z,\lambda_s,\lambda_l)=(6,2,2)$. The flag $\gamma$ enables lift and leveling while both hooks are engaged. The mask $m_k$ disables lift when the reference falls by more than 3.5\,cm over five steps or lies below 0.62\,m. Otherwise the correction could oppose landing. The first ten weights $w_k$ equal one, followed by $0.97^{k-9}$.
 
-For each of seven active steps we clip each coordinate of $-\eta\nabla\Phi$ to $\pm0.045$\,m with $\eta=0.10$. We divide by the corresponding action standard deviation and add the normalized correction divided by $\Delta t$ to the predicted velocity. The Euler update then applies the desired position correction. The two latch commands receive no direct correction.
+Suppress the waypoint index and write $u=p_1-p_2$ and $r=\sqrt{u^\top u+\varepsilon^2}$. Since $\nabla_{p_1}r=u/r$ and each height contributes half the mean, the gradient for the first drone is
+\begin{equation}
+\nabla_{p_1}\Phi_k=w\left[-\tfrac12\lambda_z\gamma m h e_3+
+\lambda_s s\,u/r+\lambda_l\gamma q e_3\right].
+\label{eq:gradient}
+\end{equation}
+The second drone receives the same lift term and opposite spacing and leveling terms. This lets the sampler raise both commands together while correcting relative motion separately.
+
+At each of seven active steps we clip $-\eta\nabla\Phi$ coordinate by coordinate to $\pm0.045$\,m with $\eta=0.10$. Let $d$ denote the clipped correction and $\sigma$ the six position standard deviations. The hook adds $(d/\sigma)/\Delta t$ to the predicted flow velocity. Multiplication by the negative Euler step cancels the division by $\Delta t$, giving $x^+=x+\Delta t\,v_\theta+d/\sigma$ on the position coordinates. The latch commands receive no direct correction.
 
 \section{Analysis}
-\subsection{Droop and clearance}
-Consider level flight with equal load sharing, constant references and negligible vertical acceleration. Each drone must generate an extra $m_bg/2$ upward. With the integral term disabled, the proportional error supplies this force:
+\subsection{Why PD tracking settles below the command}
+Consider one drone near hover with constant desired altitude, negligible tilt, unsaturated thrust and equal load sharing. Let $e=z-z_d$, $k_p=K_{p,z}$ and $k_v=K_{v,z}$. Substituting the PD force into the vertical dynamics cancels the vehicle weight. For constant downward cable force $F_L\simeq m_bg/2$,
 \begin{equation}
-\delta_z=z_d-z\simeq\frac{m_bg}{2K_{p,z}} .
+m_i\ddot e+k_v\dot e+k_pe=-F_L,\qquad e^*=-F_L/k_p .
+\end{equation}
+To check convergence, shift the error to $x=e-e^*$. Then $m_i\ddot x=-k_v\dot x-k_px$. A Lyapunov function formed from kinetic and spring energy gives
+\begin{equation}
+\begin{aligned}
+V&=\tfrac12m_i\dot x^2+\tfrac12 k_px^2,\\
+\dot V&=\dot x(-k_v\dot x-k_px)+k_px\dot x=-k_v\dot x^2.
+\end{aligned}
+\end{equation}
+For positive gains, $V$ grows without bound with the state norm. Wherever $\dot V=0$, velocity vanishes. Any nonzero $x$ then produces acceleration, so only the origin stays in that set. By LaSalle's invariance principle the shifted state converges to zero. The original tracking error therefore settles below the command by
+\begin{equation}
+\delta_z=-e^*\simeq\frac{m_bg}{2k_p}.
 \label{eq:droop}
 \end{equation}
-For 0.2, 0.4 and 0.6\,kg, the predicted steady errors are 7, 14 and 21\,cm. This explains why the same path can fail as mass increases even with ample motor thrust.
 
-Let $c$ be the beam-bottom clearance that the nominal command would provide with no tracking error. Using the approximate $c=0.10$\,m reserve inferred from the representative trajectory gives a crossover mass $2K_{p,z}c/g\simeq0.29$\,kg. This estimate helps interpret the observed transition between 0.2 and 0.4\,kg. It depends on the command, cable extension and attachment geometry. We did not independently measure a critical mass.
+\subsection{How much tracking error can the beam tolerate?}
+For a level beam under vertical cables, the belly offset, cable, eyelet and beam radius place the beam bottom $0.025+0.450+0.025+0.028=0.528$\,m below the UAV center before stretch. At 0.6\,kg the estimated static stretch is $2.943/700=0.0042$\,m.
+
+The unguided trace in Fig.~\ref{fig:f2} peaks at a mean commanded height of 0.885\,m. Using that peak gives an optimistic clearance reserve $c\simeq0.885-0.532-0.250=0.103$\,m before droop. Equating the shortfall in \eqref{eq:droop} to this reserve gives a crossover estimate
+\begin{equation}
+m_b^*=\frac{2k_pc}{g}\simeq0.29\,{\rm kg}.
+\end{equation}
+A 1\,cm change in reserve shifts this estimate by about 0.029\,kg. Actual commands vary along the path. We use this calculation to interpret the transition between tested masses.
 
 \subsection{Effect of restoring integral action}
-For a constant load and an unsaturated vertical tracker with effective mass $m_e=m_i+m_b/2$, differentiating the linear error dynamics eliminates the constant disturbance. The characteristic polynomial is $m_e s^3+k_v s^2+k_p s+k_I$. With positive gains the cubic Routh--Hurwitz condition reduces to
+For vertical motion shared by both vehicles and the beam, approximate the mass accelerated by each drone as $m_e=m_i+m_b/2$. Denote the integral force by $I$. In the continuous, unsaturated approximation,
+\begin{equation}
+m_e\ddot e+k_v\dot e+k_pe=I-F_L,\qquad \dot I=-k_Ie .
+\end{equation}
+At equilibrium $e=0$ and $I=F_L$. Differentiation removes the constant load and gives the polynomial $m_e s^3+k_v s^2+k_p s+k_I$. Its Routh array is
+\[
+\begin{array}{c|cc}
+s^3&m_e&k_p\\
+s^2&k_v&k_I\\
+s^1&(k_vk_p-m_ek_I)/k_v&0\\
+s^0&k_I&0
+\end{array}
+\]
+For positive $m_e,k_p,k_v$, positivity of the first column requires
 \begin{equation}
 0<k_I<k_vk_p/m_e .
 \end{equation}
-Taking $k_v=7.2$ and $k_p=14$ gives upper limits of 126.0 unloaded and 77.5 at 1.0\,kg. Both exceed the selected gain of 24. This calculation concerns vertical motion near hover. It excludes saturation, latch transitions, cable swing and contact.
+With $k_v=7.2$ and $k_p=14$, the upper limit falls from 126.0 unloaded to 77.5 with a 1.0\,kg beam. The selected gain of 24 satisfies both limits. This near-hover calculation excludes sampling, saturation, cable swing, contact and latch transitions.
 
-\subsection{Guidance step size and computation}
-For a fixed reference and masks, lifting both drones together gives a maximum penalty curvature of $\lambda_z/2$. Opposite height changes can excite both leveling and spacing, giving an upper curvature bound $L=\max(\lambda_z/2,2\lambda_l+2\lambda_s)=8$. Thus $\eta L=0.80$ is below the isolated gradient descent threshold of 2 by a factor of 2.50. The bound applies to a direct gradient step on the fixed penalty. Denoising changes the estimate at every step, so this argument cannot guarantee closed-loop flight stability.
+\subsection{Descent of a clipped guidance step}
+Hold the reference, load estimate, masks and network velocity fixed. The mean height direction has squared norm $1/2$, so the lift term contributes at most $\lambda_z/2$ to curvature. The height difference direction has squared norm 2. For spacing, differentiating $\lambda_s(r-d_0)u/r$ with $d_0=0.90$\,m gives
+\begin{equation}
+H_u=\lambda_s\left[(1-d_0/r)I_3+d_0uu^\top/r^3\right].
+\end{equation}
+Since $\|u\|^2\le r^2$, the largest eigenvalue is at most $\lambda_s$. Mapping through $u=p_1-p_2$ gives a factor of two. Spacing and leveling both act on relative motion, orthogonal to collective lift. Waypoints contribute independently and all masks and weights lie in $[0,1]$. Thus the upper curvature bound is
+\begin{equation}
+L=\max\{\lambda_z/2,\,2\lambda_l+2\lambda_s\}=8.
+\end{equation}
+The squared hinge has a continuous gradient, so the bound extends across its activation boundary by integrating along the step.
 
+Let $P$ collect the physical waypoint coordinates and $G=\nabla\Phi(P)$. Clipping preserves the sign of $-G_j$ and gives $|d_j|\le\eta|G_j|$. Thus $G^\top d=-\sum_j|G_j||d_j|\le-\|d\|^2/\eta$. Applying the quadratic upper bound yields
+\begin{equation}
+\begin{aligned}
+\Phi(P+d)-\Phi(P)&\le G^\top d+\tfrac L2\|d\|^2\\
+&\le-(1/\eta-L/2)\|d\|^2 .
+\end{aligned}
+\label{eq:descent}
+\end{equation}
+Here $\eta L=0.80$, a factor of 2.50 below the sufficient threshold of 2. Equation~\eqref{eq:descent} covers one correction on the frozen forecast. The next network evaluation can undo part of the shift, and the vehicles have their own dynamics.
+
+\subsection{How much lift can seven steps supply?}
+Consider a full-weight waypoint with active lift, symmetric flight and a fixed load estimate. Ignore changes from the intervening network evaluations. Equation~\eqref{eq:gradient} raises each command by half the weighted shortfall times the step size, subject to clipping. Starting from $h_0=\Delta z$, the residual after update $j$ follows
+\begin{equation}
+h_{j+1}=h_j-\min\{0.045,\eta\lambda_z h_j/2\},\quad
+\ell=h_0-h_7 .
+\label{eq:lift}
+\end{equation}
+Here $\ell$ is the cumulative command lift in meters. Without clipping the geometric progression gives $\ell=\Delta z[1-(1-\eta\lambda_z/2)^7]$. At 0.6\,kg, assuming the filter has settled, $h_0=21.02$\,cm. With $\eta=0.10$, the first two steps each add 4.5\,cm. The remaining five remove 30\% of the residual per step, giving $\ell\simeq19.0$\,cm. The required lift is approximately $[\delta_z-c]_+=10.7$\,cm for the representative geometry.
+
+\subsection{Computational cost}
 Finding color masks costs work proportional to the number of pixels during initialization. The cached classical planner then updates a fixed number of waypoints. SmolVLA encodes the observation once per chunk and evaluates the action expert ten times. The analytic correction processes six coordinates per waypoint in $O(H)$ time per active step without backpropagating through the network.
 
 \section{Experiments and results}
 \subsection{Paired evaluation}
 All results use MuJoCo 3.17.0. Tier A varies initial lateral position by up to 0.20\,m and yaw by up to $15^\circ$. It crosses three masses (0.2, 0.4 and 0.6\,kg), two pads and seeds 1000--1009. Tier B uses seeds 2000--2009 for each of six stress conditions. Pairing matches initial scenarios across methods. The neural sampler can still vary between runs.
 
-The four CSV files contain 240 nominal, 220 stress, 320 ablation and 160 sensitivity records. The ablations reuse 80 baseline records, leaving 860 distinct records across 940 rows. We compare methods within each experiment. We report Wilson intervals for success~\cite{wilson1927probable}, means and standard deviations for continuous results, and paired bootstrap intervals for differences. McNemar tests~\cite{mcnemar1947note} use the two counts of trials won by only one method. We use an exact binomial test below 25 discordant outcomes and a continuity-corrected chi-square test otherwise. We report unadjusted comparisons and interpret the ablations as exploratory.
+The four CSV files contain 240 nominal, 220 stress, 320 ablation and 160 sensitivity records. The ablations reuse 80 baseline records, leaving 860 distinct records across 940 rows. We compare methods within each experiment. We report Wilson intervals for success~\cite{wilson1927probable}, means and standard deviations for continuous results, and paired bootstrap intervals for differences. McNemar tests~\cite{mcnemar1947note} use the two counts of trials won by only one method. We use an exact binomial test below 25 discordant outcomes and a continuity-corrected chi-square test otherwise. Table~\ref{tab:tier_a} gives unadjusted pairwise results. For the seven comparisons against full guidance in the nominal ablation subset, we also computed exact two-sided McNemar tests from the paired CSV records and applied Holm's correction~\cite{holm1979} within this family.
 \begin{table*}[t]
 \centering
 \caption{Tier A results for 60 matched scenarios per method. Brackets show 95\% intervals. Continuous entries show mean $\pm$ standard deviation. Compute time is per classical call or learned chunk.}
@@ -227,6 +293,8 @@ Paired Comparisons ($\Delta = A - B$) & $\Delta$SR (pp) & McNemar $b/c$ & $p$-va
 
 \subsection{Nominal transport}
 Both classical methods completed all 60 scenarios (Table~\ref{tab:tier_a}). V-Naive completed 19 of 20 at 0.2\,kg and none of the 40 heavier trials. V-Guided completed 19, 18 and 20 trials at the three respective masses. Guidance gained 39 successes and lost one relative to V-Naive, a net gain of 63.3 percentage points ($p<0.001$). Against C-CV it lost three and gained none ($p=0.250$). This sample does not establish equivalence.
+
+Grouping the 60 guided trials by mass gives mean M6 values of 8.25, 13.55 and 18.98\,cm at 0.2, 0.4 and 0.6\,kg, respectively. Equation~\eqref{eq:droop} predicts 7.01, 14.01 and 21.02\,cm. The largest discrepancy is about 2.04\,cm. M6 includes acceleration and changing commands throughout transport, whereas the derivation assumes steady flight.
 
 Figure~\ref{fig:f2} shows why M6 and clearance answer different questions. At 0.6\,kg the unguided beam bottom reached only 17.1\,cm. Guidance raised the command enough to reach 29.7\,cm and maintain at least 28.5\,cm near the hurdle, a 3.5\,cm margin. The drones still tracked below the raised command. Across Tier A, guided M6 was 13.59\,cm despite 95\% success.
 \begin{figure}[t]
@@ -309,7 +377,11 @@ Variant & Tier A SR ($n=30$) [95\% CI] & Sep.\ (cm) & Tilt ($^\circ$) & Droop M6
 
 On the shared subset (Table~\ref{tab:ablation}), restoring the integrator yielded 28/30 successes versus 29/30 for guidance (exact two-sided McNemar $p=1.0$). The integral variant reduced M6 from 15.80 to 5.04\,cm. At 0.8\,kg it completed eight trials while every other tested learned variant failed all ten.
 
+Full guidance beat the variant without lift in 21 paired cases and lost none (Holm-adjusted $p<0.001$). Against the fixed offset, the discordant counts were 10 and 1. The exact probability $2(1+11)/2^{11}=0.01172$ ranked third among seven tests. Holm adjustment raised it to 0.0586, so the observed advantage over a fixed offset remains uncertain at the 5\% level. The adjusted values for integral feedback and for removing spacing, leveling or phase gating were all 1.0.
+
 Removing the lift term reduced nominal success to 8/30. A fixed 14\,cm correction reached 20/30. Removing spacing raised RMS separation error from 0.14 to 0.24\,cm. Removing leveling raised mean peak tilt from $0.25^\circ$ to $0.43^\circ$ without changing success. These terms affect formation quality even where the task threshold is forgiving.
+
+Equation~\eqref{eq:lift} predicts 10.16\,cm of command lift at $\eta=0.03$, just below the estimated 10.7\,cm requirement. At $\eta=0.08$ it predicts 17.84\,cm. Across four spacing weights these settings achieved 0/40 and 35/40 successes respectively, using the same ten scenarios at each weight. The two traces in Fig.~\ref{fig:f2} differ by 17.0\,cm in peak mean command height (1.055 versus 0.885\,m). The peaks occur at different times, so this comparison cannot isolate the network's contribution.
 
 Figure~\ref{fig:f3} varies spacing weight and step size on ten blue 0.6\,kg cases per cell. All four cells at $\eta=0.03$ failed. At $\eta=0.08,0.15,0.25$, success ranged from 70\% to 100\%. Some settings beyond the sufficient step-size condition still succeeded. The grid reuses nominal scenarios and cannot establish performance on new tasks.
 \begin{figure}[t]
@@ -321,7 +393,7 @@ Figure~\ref{fig:f3} varies spacing weight and step size on ten blue 0.6\,kg case
 
 \section{Discussion}
 \subsection{Why heavy loads remain difficult}
-V-Guided failed every 0.8 and 1.0\,kg trial. Equation~\eqref{eq:droop} predicts about 28 and 35\,cm of static droop. With a 10\,cm reserve, the extra lift required for clearance is approximately $[\delta_z-c]_+$, or 18 and 25\,cm. Seven clipped updates can contribute at most $7(0.045)=0.315$\,m per coordinate directly to one action sequence. Both required lifts fall below that ceiling. Comparing the ceiling with the full 35\,cm droop would therefore overstate what clipping explains.
+V-Guided failed every 0.8 and 1.0\,kg trial. Equation~\eqref{eq:droop} predicts about 28 and 35\,cm of static droop. Using the representative reserve of 10.3\,cm gives required lifts of about 17.7 and 24.7\,cm. With a settled estimate and $\eta=0.10$, the clipped recurrence in \eqref{eq:lift} predicts 24.5 and 28.9\,cm, respectively. Both predictions exceed the estimated requirements and remain below the direct correction ceiling of $7(0.045)=0.315$\,m per coordinate. The static calculation therefore leaves the observed failures unexplained.
 
 The estimate starts growing only when the load develops. At 10\,Hz the filter time constant is about $-0.1/\ln(0.75)=0.35$\,s. A one-second action sequence may already be executing when the estimate catches up. The learned flow may also undo part of the correction, especially above the 0.60\,kg training limit. Contact dynamics can consume a small clearance margin. The saved heavy-load records do not separate these mechanisms. Logging the predicted height before and after every update and varying the execution horizon would test these explanations.
 
@@ -362,7 +434,7 @@ Karol Yangqian Poetracahya\newline 13523093 & II, IV, VI. Simulation integration
 Antigravity (Gemini) assisted with project design, code generation, debugging, simulation, control, data collection, model integration, evaluation, plots and report drafting. Claude assisted with checking derivations, recomputing statistics and revising the analysis. OpenAI Codex assisted with repository cleanup, code and data checks, mathematical interpretation, writing and IEEEtran formatting. The experimental results come from saved simulation records. Further details appear in \texttt{docs/genai\_log.md}.
 
 \IEEEtriggeratref{14}
-\begin{thebibliography}{22}\footnotesize
+\begin{thebibliography}{23}\footnotesize
 
 \bibitem{lee2010geometric}
 T.~Lee, M.~Leok, and N.~H. McClamroch, ``Geometric tracking control of a quadrotor UAV on SE(3),'' in \emph{Proc.\ IEEE Conf.\ Decision Control (CDC)}, 2010, pp.~5420--5425.
@@ -429,6 +501,9 @@ E.~B. Wilson, ``Probable inference, the law of succession, and statistical infer
 
 \bibitem{mcnemar1947note}
 Q.~McNemar, ``Note on the sampling error of the difference between correlated proportions or percentages,'' \emph{Psychometrika}, vol.~12, no.~2, pp.~153--157, 1947.
+
+\bibitem{holm1979}
+S.~Holm, \textquotedblleft A simple sequentially rejective multiple test procedure,\textquotedblright{} \emph{Scand. J. Statist.}, vol.~6, no.~2, pp.~65--70, 1979.
 
 \end{thebibliography}
 
