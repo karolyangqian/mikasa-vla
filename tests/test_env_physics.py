@@ -1,4 +1,4 @@
-"""Phase 1 physics, TWR, tendon latch, hysteresis, and scenario integrity tests."""
+"""physics, TWR, tendon latch, hysteresis, and scenario integrity tests."""
 
 import numpy as np
 import pytest

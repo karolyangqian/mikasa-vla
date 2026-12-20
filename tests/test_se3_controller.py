@@ -1,4 +1,4 @@
-"""Phase 1 SE(3) geometric tracking, integral sag cancellation, and hurdle exposure tests."""
+"""SE(3) geometric tracking, integral sag cancellation, and hurdle exposure tests."""
 
 import numpy as np
 

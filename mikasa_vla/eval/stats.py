@@ -1,6 +1,6 @@
 """Bias-free paired statistics for MIKASA-VLA (Wilson 95% CI, McNemar, 10k Paired Bootstrap).
 
-Implements v2 audit rules:
+Statistical methods:
 - Carry metrics (`sep_err_rms_cm`, `tilt_max_deg`, `tension_imb_pct`, `sag_rms_cm`) are
   aggregated across ALL `dual_latched == 1` episodes (eliminating survivor bias!).
 - End-of-episode metrics (`placement_err_cm`, `completion_time_s`) are aggregated across

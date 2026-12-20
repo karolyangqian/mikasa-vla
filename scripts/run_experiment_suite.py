@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""CLI entrypoint for the crash-proof, resumable MIKASA-VLA Phase 4 evaluation suite."""
+"""CLI entrypoint for the resumable MIKASA-VLA evaluation suite."""
 
 from __future__ import annotations
 

@@ -1,4 +1,4 @@
-"""Crash-proof, per-row-resumable Experiment Suite Orchestrator for MIKASA-VLA (Phase 4).
+"""Resumable simulation and evaluation suite.
 
 Designed for unattended overnight Colab L4/A100 execution:
 - Resumes cleanly at `(method, condition, seed)` granularity from existing CSVs (never duplicates work).
@@ -234,7 +234,7 @@ def _get_cam_mats() -> dict[str, np.ndarray]:
 
 
 def run_experiment_suite(cfg: SuiteConfig) -> dict[str, Any]:
-    """Execute the full resumable MIKASA-VLA Phase 4 evaluation and artifact generation suite."""
+    """Execute the full resumable MIKASA-VLA evaluation and artifact generation suite."""
     os.environ.setdefault("MUJOCO_GL", "egl")
     out_dir = Path(cfg.out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -337,7 +337,7 @@ def run_experiment_suite(cfg: SuiteConfig) -> dict[str, Any]:
     # --- STAGE 3: Table T3 Ablations (30 Tier A + 10 Tier B 0.8 kg, incl. V-Naive+Int) ---
     if cfg.run_ablations and cfg.run_vla:
         abl_scenarios = tier_a_abl + tier_b_08
-        # Reuse existing V-Naive & V-Guided rows into ablations.csv to save 80 GPU rollouts!
+        # Reuse 80 paired V-Naive and V-Guided records in the ablation table.
         for src_csv in (tier_a_csv, tier_b_csv):
             if src_csv.exists():
                 df_src = pd.read_csv(src_csv)
@@ -477,7 +477,7 @@ def run_experiment_suite(cfg: SuiteConfig) -> dict[str, Any]:
                 ("demo_tierB_0.8kg_ood_s2000.mp4", next(s for s in tier_b_all if s.condition == "B_mass_0.8kg" and s.seed == 2000)),
                 ("demo_tierB_pad_switch_s2000.mp4", next(s for s in tier_b_all if s.condition == "B_mid_flight_switch" and s.seed == 2000)),
             ]
-            # Automatically include 1 representative V-Naive or V-Guided failure case (EL4033 video requirement)
+            # Include a representative V-Naive failure when available.
             if tier_a_csv.exists():
                 df_a = pd.read_csv(tier_a_csv)
                 fails = df_a[(df_a["method"] == "V-Naive") & (df_a["success"] == 0)]

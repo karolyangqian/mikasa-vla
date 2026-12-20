@@ -1,4 +1,4 @@
-"""Classical OpenCV Vision Baseline (`C-CV` — Owned by Dimas).
+"""Classical OpenCV Vision Baseline (`C-CV`).
 
 Estimates beam latch endpoints (green = End 1, magenta = End 2) and target pad
 centers (blue, red) purely from `obs["cam_top_oblique"]` (same camera stream &

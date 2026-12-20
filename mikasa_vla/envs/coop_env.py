@@ -1,4 +1,4 @@
-"""Canonical Lockstep MuJoCo Environment for MIKASA-VLA (v2).
+"""Lockstep MuJoCo Environment for MIKASA-VLA.
 
 Rates:
 - MuJoCo physics: 500 Hz (dt = 2 ms)

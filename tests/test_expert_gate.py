@@ -1,4 +1,4 @@
-"""Phase 1 Hard Gate: 10/10 Privileged Expert on Tier A + Tier B stress + OpenCV baseline."""
+"""10/10 Privileged Expert on Tier A + Tier B stress + OpenCV baseline."""
 
 import numpy as np
 
@@ -24,7 +24,7 @@ def _run_episode(env: CoopTransportEnv, policy, scenario: ScenarioSpec) -> dict:
 
 
 def test_expert_10_of_10_tier_a_gate():
-    """Hard Gate: Privileged expert must place beam in 10/10 diverse Tier A scenarios."""
+    """Privileged expert must place beam in 10/10 diverse Tier A scenarios."""
     tier_a = load_scenario_matrix(tier="A")
     # Pick 10 scenarios spanning all 3 masses (0.2, 0.4, 0.6 kg) and both pads (blue, red)
     selected = [tier_a[i] for i in (0, 1, 10, 11, 20, 21, 30, 31, 40, 51)]

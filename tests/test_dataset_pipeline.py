@@ -1,4 +1,4 @@
-"""Phase 2 automated tests for chunk-safe DART collection, LeRobot feature schema, and replay."""
+"""automated tests for chunk-safe DART collection, LeRobot feature schema, and replay."""
 
 from pathlib import Path
 import numpy as np

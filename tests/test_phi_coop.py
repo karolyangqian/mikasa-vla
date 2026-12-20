@@ -1,4 +1,4 @@
-"""Phase 3 mathematical & closed-loop MuJoCo tests for Phi_coop guidance."""
+"""mathematical & closed-loop MuJoCo tests for Phi_coop guidance."""
 
 import numpy as np
 

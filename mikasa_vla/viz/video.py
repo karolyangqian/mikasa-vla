@@ -1,4 +1,4 @@
-"""Synchronized Side-by-Side MuJoCo Rollout Video Recorder for EL4033 YouTube Demo."""
+"""Synchronized Side-by-Side MuJoCo Rollout Video Recorder."""
 
 from __future__ import annotations
 

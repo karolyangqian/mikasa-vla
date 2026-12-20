@@ -1,4 +1,4 @@
-"""Phase 4 automated tests for IEEE tables, publication plots, side-by-side video, and suite resume."""
+"""automated tests for IEEE tables, publication plots, side-by-side video, and suite resume."""
 
 from pathlib import Path
 import numpy as np

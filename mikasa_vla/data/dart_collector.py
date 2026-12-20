@@ -1,6 +1,6 @@
-"""Chunk-Safe DART Automated Data Collector for MIKASA-VLA (Phase 2).
+"""Chunk-Safe DART Automated Data Collector for MIKASA-VLA.
 
-Key v2 Audit Guarantees:
+Collection constraints:
 1. Strict seed disjointness: training/val seeds in [0, 499], disjoint from Tier A (1000..1009)
    and Tier B (2000..2009).
 2. Temporally correlated (low-frequency piecewise-constant) DART perturbations — never i.i.d.
@@ -390,7 +390,7 @@ def generate_raw_dataset(
             else:
                 failed_count += 1
 
-    # Deterministic 95% train / 5% val split by episode (stratified by pad)
+    # Assign validation episodes periodically after sorting by seed.
     kept_records.sort(key=lambda r: r.seed)
     n_total = len(kept_records)
     n_val = max(1, int(round(n_total * cfg.val_fraction))) if n_total >= 10 else 0

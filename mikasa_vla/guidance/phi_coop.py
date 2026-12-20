@@ -1,6 +1,6 @@
-"""Cooperative Physics Guidance (Phi_coop) for Flow-Matching SmolVLA (v2 Audited).
+"""Cooperative Physics Guidance (Phi_coop) for Flow-Matching SmolVLA.
 
-Critical v2 Mathematical Guarantees:
+Guidance conventions:
 1. Exact Hugging Face `lerobot` flow-matching convention (`modeling_smolvla.py`):
    - Flow time runs BACKWARD from t = 1.0 (Gaussian noise eps) to t = 0.0 (clean action A):
      x_t = t * eps + (1 - t) * A, target velocity u_t = eps - A, Euler step x_{t+dt} = x_t + dt * v_t (dt < 0).

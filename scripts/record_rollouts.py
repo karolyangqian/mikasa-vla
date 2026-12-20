@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Record synchronized side-by-side MuJoCo rollout MP4 videos for EL4033 YouTube demo."""
+"""Record synchronized side-by-side MuJoCo rollout MP4 videos."""
 
 from __future__ import annotations
 

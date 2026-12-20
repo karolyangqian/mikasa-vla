@@ -1,4 +1,4 @@
-"""Canonical per-rollout CSV schema and rollout execution helper (EL4033 Same-Scenario Protocol)."""
+"""per-rollout CSV schema and rollout execution helper."""
 
 from __future__ import annotations
 

@@ -1,4 +1,4 @@
-"""Phase 3 tests for Wilson 95% CI, McNemar test, paired bootstrap, and survivor-bias-free summaries."""
+"""tests for Wilson 95% CI, McNemar test, paired bootstrap, and survivor-bias-free summaries."""
 
 import numpy as np
 import pandas as pd

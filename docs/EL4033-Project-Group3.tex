@@ -1,332 +1,247 @@
-\documentclass[10pt,twocolumn,letterpaper]{article}
-
-\usepackage[left=0.62in,right=0.62in,top=0.68in,bottom=0.78in,columnsep=0.20in]{geometry}
-\usepackage{mathptmx}
+\documentclass[journal]{IEEEtran}
 \usepackage[T1]{fontenc}
-\usepackage[utf8]{inputenc}
-\usepackage{microtype}
-\usepackage{amsmath,amssymb}
-\usepackage{booktabs,tabularx,array,multirow}
-\usepackage{graphicx}
+\usepackage{amsmath,amssymb,booktabs,tabularx,multirow,graphicx,cite}
 \usepackage[table]{xcolor}
-\usepackage{cite}
-\usepackage{titlesec}
-\usepackage{subcaption}
-\usepackage{balance}
-\usepackage{url}
-\usepackage[colorlinks=true,linkcolor=blue!60!black,citecolor=blue!60!black,urlcolor=blue!65!black]{hyperref}
-
-\graphicspath{{../results/figures/}{results/figures/}}
-
-% --- IEEEtran-matched section, Roman table & caption styling ---
-\renewcommand\thesection{\Roman{section}}
-\renewcommand\thesubsection{\Alph{subsection}}
-\renewcommand\thesubsubsection{\arabic{subsubsection}}
-\renewcommand\thetable{\Roman{table}}
-
-\titleformat{\section}{\centering\normalfont\normalsize\scshape}{\thesection.}{0.5em}{}
-\titlespacing*{\section}{0pt}{8pt plus 2pt minus 1pt}{4pt plus 1pt}
-\titleformat{\subsection}{\normalfont\small\itshape}{\thesubsection.}{0.5em}{}
-\titlespacing*{\subsection}{0pt}{6pt plus 1pt minus 1pt}{2.5pt plus 1pt}
-\titleformat{\subsubsection}[runin]{\normalfont\small\itshape}{\thesubsubsection)}{0.4em}{}[.---]
-
-\captionsetup{font=footnotesize,labelfont=bf}
-\captionsetup[table]{position=top,skip=3pt,name=TABLE}
-\captionsetup[figure]{position=bottom,skip=3pt,name=Fig.}
-
-\setlength{\textfloatsep}{7pt plus 2pt minus 2pt}
-\setlength{\dbltextfloatsep}{8pt plus 2pt minus 2pt}
-\setlength{\intextsep}{6pt plus 1pt minus 1pt}
-\setlength{\abovedisplayskip}{4pt plus 1pt minus 1pt}
-\setlength{\belowdisplayskip}{4pt plus 1pt minus 1pt}
-
-\newtheorem{proposition}{Proposition}
-
+\usepackage{microtype}
+\usepackage[hidelinks]{hyperref}
+\graphicspath{{../results/figures/}}
 \begin{document}
+\title{MIKASA-VLA: Guiding Two Quadrotors Carrying a Suspended Beam}
+\author{Gregorius Yoga Robianto, Dimas Anggiat, Yayat Nurhidayat,
+Bennaya Jonathan RP Siagian, and Karol Yangqian Poetracahya%
+\thanks{Group 3, EL4033 Robotics, Institut Teknologi Bandung, 2026--2027/I.
+Code: \url{https://github.com/karolyangqian/mikasa-vla}. YouTube: [URL pending].}}
+\maketitle
 
-\twocolumn[{
-\begin{center}
-{\LARGE\bfseries MIKASA-VLA: Physics-Guided Flow-Matching Action Sampling vs.\ Geometric SE(3) Control for Cooperative Dual-UAV Slung-Beam Transport}\\[7pt]
-{\normalsize Karol, Bennaya, Yayat, Gregorius Yoga Robianto, and Dimas --- Group 3}\\[2pt]
-{\small School of Electrical Engineering and Informatics, Institut Teknologi Bandung (EL4033: Robotics, 2026--2027/I)}\\[3pt]
-{\footnotesize \textbf{Code:} \url{https://github.com/karolyangqian/mikasa-vla} \quad|\quad
-\textbf{Demo Video ($\le 4$\,min):} \texttt{(YouTube Unlisted URL --- To Be Inserted)}}
-\end{center}
-\vspace{4pt}
-\noindent{\small\textbf{\textit{Abstract}---We present MIKASA-VLA, a controlled comparative benchmark in MuJoCo evaluating decoupled classical geometric $\mathrm{SE}(3)$ control against a fine-tuned Vision--Language--Action (VLA) policy (\texttt{SmolVLA}, 450M) for dual-quadrotor cable-suspended beam transport over a clearance obstacle. When an imitation-trained VLA policy is deployed onto an uncompensated PD inner flight loop without modifying autopilot firmware, payload masses $\ge 0.4$\,kg induce static tracking droop and uncoupled waypoint drift, causing unguided \texttt{SmolVLA} to fail completely ($0\%$ success) on a $0.25$\,m hurdle. We introduce $\Phi_{\text{coop}}$, a training-free, test-time kinetic-aware energy sampler injected directly into SmolVLA's backward flow-matching ODE via the exact clean-action estimator $\hat{A}=x_t - t\,v_\theta$ and a bounded thrust-residual sag offset $\Delta z$ without any mass oracle or retraining. Under identical paired initial conditions and a pinned simulator (\texttt{mujoco==3.17.0}, $n=60$ Tier A rollouts/method), $\Phi_{\text{coop}}$ raises SmolVLA Tier A success from $31.7\%$ to $95.0\%$ ($+63.3$\,pp, McNemar $p<0.001$, eliminating all $40$ hurdle collisions at $+5.24$\,ms isolated hook overhead per $384$\,ms chunk) and achieves $80\%$--$100\%$ zero-shot robustness across out-of-distribution lateral offsets ($90\%$), dynamic mid-flight prompt switching ($100\%$), and visual noise ($80\%$), while trailing classical integral $\mathrm{SE}(3)$ on heavy $0.8$\,--\,$1.0$\,kg out-of-distribution loads due to filter transients and a single-chunk step-clipping ceiling.}}
-\vspace{4pt}
-
-\noindent{\small\textbf{\textit{Index Terms}---Cooperative aerial manipulation, slung-load transport, Vision--Language--Action models, flow matching, test-time guidance, $\mathrm{SE}(3)$ geometric control.}}
-\vspace{8pt}
-}]
+\begin{abstract}
+Two quadrotors must lift a beam over a 25\,cm hurdle and deliver it to a pad named in an instruction. We trained SmolVLA on demonstrations from a classical controller with vertical integral feedback. We then disabled that feedback to test whether a waypoint policy could compensate for payload weight through its commands alone. In 60 paired MuJoCo trials, the unguided policy succeeded 19 times (31.7\%). Adjusting predicted height, separation and level during action generation raised this to 57 (95.0\%). A classical vision and control pipeline completed all 60 trials. Restoring integral feedback under the unguided policy recovered 28 of 30 nominal trials, compared with 29 for guidance. At 0.8\,kg the integral variant completed eight of ten trials and guidance completed none. The choice of flight controller therefore explains much of the observed performance gap.
+\end{abstract}
+\begin{IEEEkeywords}
+Cooperative aerial transport, geometric control, imitation learning, flow matching.
+\end{IEEEkeywords}
 
 \section{Introduction}
+A pair of quadrotors lifting a beam must agree on where to go and how high to fly. Even if both track the horizontal path accurately, a small vertical error can leave the beam below the top of a hurdle. This makes the task a useful test of how a learned waypoint generator interacts with its flight controller.
 
-Cooperative aerial transport using multiple quadrotors suspended by flexible cables enables carrying elongated or heavy payloads beyond single-rotor thrust limits without rigid robotic manipulators~\cite{lee2013geometric,sreenath2013trajectory}. Because cables transmit tension unilaterally (pull-only), both aircraft must coordinate inter-vehicle separation, preserve near-level payload attitude, and generate sufficient collective lift to reject unknown payload weight before traversing obstacles or placing the load accurately on target zones.
+We examine a specific deployment problem. The expert that supplies demonstrations compensates for a suspended load using integral feedback. A second controller accepts the same position commands but uses only proportional and derivative (PD) feedback for tracking. Can we recover the missing clearance by modifying the predicted commands at inference time? We compare this approach with restoring integral action and with a classical vision pipeline.
 
-Two contrasting robotics paradigms target this problem:
-\begin{enumerate}
-    \item \emph{Classical Model-Based Control \& Perception:} Combines deterministic computer vision (color segmentation and ray-plane projection~\cite{bradski2000opencv}) with virtual-structure planning and nonlinear $\mathrm{SE}(3)$ geometric tracking with integral disturbance rejection~\cite{lee2010geometric,goodarzi2014geometric}.
-    \item \emph{End-to-End VLA Foundation Policies:} Fine-tunes pretrained multimodal models such as $\pi_0$~\cite{black2024pi0} or \texttt{SmolVLA}~\cite{shukor2025smolvla} directly from raw RGB observations, proprioception, and natural-language prompts into multi-step action chunks via conditional flow matching~\cite{lipman2023flow}.
-\end{enumerate}
+\subsection{Related work}
+Geometric control relates desired acceleration to the attitude and thrust of a quadrotor~\cite{lee2010geometric}. Cooperative transport adds cable forces and payload dynamics~\cite{lee2013geometric,sreenath2013trajectory,goodarzi2014geometric}. Nonlinear model predictive control (NMPC) can optimize coordinated motion using a payload model~\cite{li2023nmpc}. Agile transport also requires planning feasible cable tensions during fast maneuvers~\cite{sun2025agile}. Our planner prescribes a slower coordinated path and tracks it with two separate controllers. This reduces planning cost but leaves little room to respond to unexpected load swing.
 
-Despite strong semantic generalization, imitation-trained VLAs lack explicit physical constraint guarantees at deployment time. In particular, when a VLA trained from integral-compensated expert trajectories is deployed onto a frozen PD-only low-level flight controller---creating an unmodeled inner-loop dynamics shift---three coupled failure modes arise: (i) static vertical tracking droop pushes the slung beam into terrain obstacles under heavier loads; (ii) uncoupled waypoint predictions drift in inter-UAV separation $r=\|p_1-p_2\|_2$; and (iii) differential altitude noise tilts the suspended beam. Retuning closed-source flight-controller firmware is often impractical on commercial autopilots, while retraining across all mass and disturbance regimes is data-expensive.
+Recent multi-agent reinforcement learning work studies decentralized aerial manipulation~\cite{zeng2025marl} and safe transport using control barrier functions~\cite{choi2026safe}. Here we learn from successful demonstrations. The policy receives the target through language, although the task vocabulary covers just two destinations.
 
-To address this gap without modifying autopilot gains or retraining weights, \textbf{MIKASA-VLA} (Multi-UAV Imitation and Kinetic-Aware Sampling Architecture) augments a fine-tuned \texttt{SmolVLA} policy with $\Phi_{\text{coop}}$, an analytical inference-time energy sampler injected into the backward flow-matching ODE. Our primary contributions are:
-\begin{enumerate}
-    \item \textbf{Canonical Dual-UAV Benchmark:} A deterministic lockstep MuJoCo benchmark ($500$\,Hz physics / $100$\,Hz $\mathrm{SE}(3)$ / $10$\,Hz policy) featuring dual $0.80$\,kg X-4 quadrotors, unilateral spatial tendons, a rigid $0.25$\,m clearance hurdle, oblique occlusion-free cameras, and language-conditioned delivery pads.
-    \item \textbf{Controlled Classical vs.\ VLA Evaluation:} Same-scenario evaluation comparing decoupled oracle (\texttt{C-Priv}), OpenCV ray-plane (\texttt{C-CV}), naive SmolVLA (\texttt{V-Naive}), inner-loop integral VLA (\texttt{V-Naive+Int}), and physics-guided VLA (\texttt{V-Guided}) using paired Wilson~\cite{wilson1927probable}, McNemar~\cite{mcnemar1947note}, and bootstrap statistics.
-    \item \textbf{Analytical Flow-Matching Physics Guidance:} Mathematical derivation, corrected Hessian spectral contraction bound ($\eta L_\Phi = 0.80 < 2$, margin $2.50$), bounded thrust-residual sag estimation, and $O(H)$ hook implementation yielding $+63.3$\,pp Tier A improvement ($p<0.001$) at $+5.24$\,ms ($1.37\%$) isolated hook overhead.
-\end{enumerate}
-
-\subsection{Related Work}
-\label{sec:related}
-
-\textbf{Classical \& Optimization-Based Cooperative Aerial Transport:} Early nonlinear formulations established coordinate-free geometric tracking on $\mathrm{SE}(3)$ for single quadrotors~\cite{lee2010geometric}, extended to multi-quadrotor suspended point-mass and rigid-body payloads~\cite{lee2013geometric,sreenath2013trajectory} and flexible cables~\cite{goodarzi2014geometric}. Recent state-of-the-art frameworks advance beyond quasi-static hover using whole-body nonlinear model predictive control (NMPC) on payload $\mathrm{SE}(3)$ manifolds~\cite{li2023nmpc} and kinodynamic motion planning with cable-tension tracking for agile multi-quadrotor gap traversal~\cite{sun2025agile}. These methods achieve remarkable dynamic precision but rely on explicit payload state estimation (typically motion capture or fiducials), known mass/inertia models, and rule-based mission logic rather than natural language.
-
-\textbf{Learning-Based Multi-UAV Slung-Load Control:} Recent multi-agent reinforcement learning (MARL) policies achieve decentralized 6-DoF cable-suspended manipulation without inter-agent communication~\cite{zeng2025marl}, while graph control barrier function RL (DGPPO) adds formal safety certificates with zero-shot sim-to-real transfer~\cite{choi2026safe}. Unlike task-specific RL controllers trained from privileged payload states and engineered rewards, our benchmark examines general-purpose pixel-and-language VLA imitation policies.
-
-\textbf{VLAs and Test-Time Flow-Matching Guidance:} Vision--Language--Action models such as $\pi_0$~\cite{black2024pi0} and compact \texttt{SmolVLA}~\cite{shukor2025smolvla} (built atop SmolVLM-2~\cite{marafioti2025smolvlm} within LeRobot~\cite{cadene2024lerobot}) generate smooth action chunks via conditional flow matching~\cite{lipman2023flow}. While test-time guidance has been widely studied for image diffusion~\cite{dhariwal2021diffusion}, trajectory diffusion~\cite{janner2022diffuser}, and general generative flows~\cite{feng2025guidance}, physical multi-UAV safety constraints require exact alignment with the backward LeRobot flow convention, workspace-invariant clipping, and real-time disturbance telemetry. Table~\ref{tab:sota} summarizes how MIKASA-VLA positions relative to these paradigms.
+SmolVLA~\cite{shukor2025smolvla,marafioti2025smolvlm} and $\pi_0$~\cite{black2024pi0} generate sequences of actions. Executing several actions between observations reduces inference frequency but delays reactions, motivating real-time chunking methods~\cite{black2025rtc}. We use flow matching~\cite{lipman2023flow} and adapt guidance ideas from generative flows, trajectory planning and image generation~\cite{feng2025guidance,janner2022diffuser,dhariwal2021diffusion}. Our correction acts on positions expressed in meters. Table~\ref{tab:sota} compares designs qualitatively. Only the methods implemented in our simulator share a numerical benchmark.
 
 \begin{table}[t]
-\centering
-\caption{Qualitative Comparison with State-of-the-Art Paradigms.}
+\caption{Where each approach handles coordination}
 \label{tab:sota}
-\setlength{\tabcolsep}{1.8pt}
-\scriptsize
-\begin{tabular}{@{}lcccc@{}}
+\footnotesize
+\begin{tabularx}{\linewidth}{@{}lX@{}}
 \toprule
-Paradigm & Sensing & Coupling & Lang. & Adaptation \\
+Approach & Coordination mechanism and assumption\\
 \midrule
-Coupled NMPC~\cite{lee2013geometric,li2023nmpc,sun2025agile} & Mocap / load & Full 6-DoF & No & Model-based \\
-MARL / CBF-RL~\cite{zeng2025marl,choi2026safe} & Load + prop. & Implicit/CBF & No & RL training \\
-Classical \texttt{C-CV} (ours) & Monocular HSV & Decoupled VS & Rules & Integral loop \\
-Naive \texttt{SmolVLA}~\cite{shukor2025smolvla} & $2\times$RGB + prop. & Implicit & Yes & None \\
-\textbf{MIKASA-VLA (ours)} & \textbf{$2\times$RGB + prop.} & \textbf{Explicit $\Phi_{\text{coop}}$} & \textbf{Yes} & \textbf{Test-time ODE} \\
+NMPC~\cite{li2023nmpc} & Predicts joint motion from a load model and state estimates.\\
+Multi-agent RL~\cite{zeng2025marl,choi2026safe} & Learns policies from task rewards and simulated interactions.\\
+C-CV & Uses calibrated vision, a shared path and two integral trackers.\\
+V-Naive & Imitates coordinated expert waypoints from images, state and text.\\
+V-Guided & Also uses thrust and acceleration to adjust predicted positions.\\
 \bottomrule
-\end{tabular}
+\end{tabularx}
 \end{table}
 
-\section{Problem Formulation and System Modeling}
+\section{Task and system model}
+\subsection{Workspace and success criteria}
+We simulated the transport task in MuJoCo~\cite{todorov2012mujoco}. Each quadrotor weighs 0.80\,kg. Their initial positions are $(-1.15,\mp0.45,0.85)$\,m. The pickup area is centered at $(-0.80,0)$\,m. A hurdle at $x=0$ measures 0.06\,m along the route, 2.70\,m across it and 0.25\,m high. The blue and red pads lie at $(0.85,-0.55)$ and $(0.85,0.55)$\,m. Each pad is a 0.40\,m square. Since the beam spans 0.90\,m, the target applies to its center (Fig.~\ref{fig:f1}).
 
-\subsection{Environment, Task Inequalities, and Assumptions}
-The MuJoCo~\cite{todorov2012mujoco} workspace contains a pickup mat at $(-0.80, 0)$\,m, a rigid clearance hurdle at $x=0.0$\,m of top height $h_{\text{hurdle}}=0.25$\,m (width $0.06$\,m along $x$, span $2.70$\,m along $y$), and two $0.40\times 0.40$\,m target pads centered at $p_{\text{blue}}=(0.85,-0.55)$\,m and $p_{\text{red}}=(0.85,+0.55)$\,m (Fig.~\ref{fig:f1}). A rigid cylindrical capsule beam of length $d_{\text{nom}}=0.90$\,m, radius $r_{\text{beam}}=0.028$\,m, and unknown mass $m_b \in [0.2, 1.0]$\,kg rests near pickup with lateral perturbation $\Delta y \in [-0.30, 0.30]$\,m and yaw perturbation $\Delta\psi_b \in [-25^\circ, 25^\circ]$. Because the $0.90$\,m beam extends beyond the $0.40$\,m pad footprint, each pad serves as the visual target for the \emph{beam centroid}. Endpoint eyelets carry high-contrast green (End~1) and magenta (End~2) visual markers. Both quadrotors start hovering at $(-1.15, \mp 0.45, 0.85)$\,m with unlatched $0.45$\,m hanging hooks.
-
-\textbf{Formal Task Specification:} Given an English prompt (\texttt{"Pick up the beam and place it on the blue/red pad"}), the team succeeds if and only if within $T_{\max}=25.0$\,s:
-\begin{enumerate}
-    \item \emph{Dual Magnetic Latching:} Both UAV hooks enter the $10$\,cm capture sphere $\|p_{\text{hook},i} - p_{e,i}\|_2 \le 0.10$\,m with latch command $\lambda_i > 0.70$, engaging both cables ($\ell_{\text{latch},1}=\ell_{\text{latch},2}=1$).
-    \item \emph{Collision-Free Hurdle Transit:} During dual-latched transport, the beam experiences zero hurdle contact ($z_{\text{beam,bot}} = z_b - r_{\text{beam}} > h_{\text{hurdle}} = 0.25$\,m over $x=0$), zero ground drag, and zero inter-UAV collision.
-    \item \emph{Dynamic Language Re-Targeting (Tier B):} Under mid-flight switch scenarios, the target pad flips at $t_{\text{sw}} = t_{\text{latch}} + \Delta t_{\text{sw}}$ with $\Delta t_{\text{sw}}\sim\mathcal{U}[2.0, 4.0]$\,s; the team must divert to the newly commanded pad.
-    \item \emph{Accurate Level Placement \& Clean Release:} Following dual release ($\lambda_i < 0.30$ for $2$ consecutive $10$\,Hz steps) and $0.5$\,s settling, final beam centroid error and tilt satisfy
-    \begin{equation}
-    \|p_{b,xy}(T_f) - p_{\text{pad},xy}\|_2 \le 0.12\,\text{m}, \quad |\theta_{\text{beam}}(T_f)| < 10.0^\circ.
-    \end{equation}
-\end{enumerate}
-
-\textbf{Modeling Assumptions:} (A1) Cables are massless unilateral Kelvin--Voigt spatial tendons supporting tension only; (A2) aerodynamic rotor downwash, blade flapping, and wind gusts are neglected in MuJoCo; (A3) camera extrinsics and ground/hurdle geometry are static; and (A4) the simulator executes in lock-step at $10$\,Hz, pausing physics during neural inference (analyzed in Section~\ref{sec:discussion}).
-
+The instruction selects a pad. Within the 25\,s episode, both hooks must engage, transport the beam and release it cleanly. A latch command above 0.70 engages a hook within 10\,cm of its eyelet. Release requires two consecutive commands below 0.30. A hurdle strike, prohibited ground contact during carrying or an inter-vehicle collision disqualifies the trial. After release the final center position $p_b$, height $z_b$ and tilt $\theta_b$ must satisfy
+\begin{equation}
+\|p_{b,xy}-p_{\rm pad,xy}\|_2<0.12\,{\rm m},\quad
+z_b<0.12\,{\rm m},\quad |\theta_b|<10^\circ .
+\end{equation}
+The height test is a proxy for resting on the pad. It does not measure residual velocity.
 \begin{figure}[t]
     \centering
     \includegraphics[width=\linewidth]{F1_scene_overview.pdf}
-    \caption{MIKASA-VLA canonical MuJoCo environment from both fixed oblique $256\times 256$ cameras: initial pickup scene (top) and dual-UAV hurdle clearance at $m_b=0.6$\,kg above $h_{\text{hurdle}}=0.25$\,m (bottom).}
+    \caption{Two fixed camera views of pickup and transport. The green and magenta markers identify the beam ends. The lower views show the 0.6\,kg beam crossing the hurdle.}
     \label{fig:f1}
 \end{figure}
 
-\subsection{Coupled Dual-Quadrotor, Cable, and 6-DoF Beam Dynamics}
-Each quadrotor is a symmetric $m_i = 0.80$\,kg X-4 rigid body with diagonal boom length $L_{\text{boom}}=0.15$\,m, projected roll/pitch moment arm $d_a = L_{\text{boom}}/\sqrt{2} = 0.10607$\,m, torque-to-thrust constant $k_m=0.016$\,m, and per-rotor thrust bounds $f_{i,j}\in[0,6.0]$\,N ($48$\,N collective thrust; $\text{TWR}=1.88$ at maximum $1.0$\,kg payload). In MuJoCo (\texttt{inertiafromgeom="true"}), each airframe has principal inertia $\mathcal{I}_{\text{sim}}=\mathrm{diag}(3.15, 3.15, 6.03)\times 10^{-3}$\,kg$\cdot$m$^2$, whereas the inner attitude controller uses nominal diagonal inertia $\mathcal{I}_{\text{ctrl}}=\mathrm{diag}(4.5, 4.5, 8.5)\times 10^{-3}$\,kg$\cdot$m$^2$.
-
-Let $p_i, v_i \in \mathbb{R}^3$, $R_i \in \mathrm{SO}(3)$, and $\omega_i \in \mathbb{R}^3$ denote world position, world velocity, body-to-world rotation, and body-frame angular velocity for UAV $i\in\{1,2\}$, and let $(p_b, v_b, R_b, \omega_b)$ denote the 6-DoF pose and twist of the rigid payload beam (capsule inertia $J_b = (m_b/0.40)\,\mathrm{diag}(29.42, 0.16, 29.42)\times 10^{-3}$\,kg$\cdot$m$^2$ along its $y$-body axis). The coupled Newton--Euler equations are
-\begin{align}
-m_i \dot{v}_i &= R_i e_3 f_{i,\text{tot}} - m_i g e_3 + F_{c,i}, \\
-\mathcal{I}_{\text{sim}}\dot{\omega}_i + \omega_i \times \mathcal{I}_{\text{sim}}\omega_i &= \tau_i + r_{\text{arm},i} \times \bigl(R_i^\top F_{c,i}\bigr), \\
-m_b \dot{v}_b &= -F_{c,1} - F_{c,2} - m_b g e_3 + F_{\text{ext},b}, \\
-J_b \dot{\omega}_b + \omega_b \times J_b \omega_b &= \sum_{i=1}^{2} r_{b,i} \times \bigl(-R_b^\top F_{c,i}\bigr) + \tau_{\text{ext},b},
-\end{align}
-where $r_{\text{arm},i}=[0, 0, -0.025]^\top$\,m is the belly attachment offset in UAV~$i$ body frame, $r_{b,1}=[0, -0.45, 0.025]^\top$\,m and $r_{b,2}=[0, +0.45, 0.025]^\top$\,m are the eyelet offsets in beam body frame, and $(F_{\text{ext},b}, \tau_{\text{ext},b})$ capture ground/hurdle contact wrenches. Letting $p_{\text{belly},i}=p_i + R_i r_{\text{arm},i}$, $p_{e,i}=p_b + R_b r_{b,i}$, cable vector $\delta_i = p_{e,i} - p_{\text{belly},i}$, and elongation rate $\dot{\ell}_i = \delta_i^\top \dot{\delta}_i / \|\delta_i\|_2$, the unilateral pull-only tendon tension acting on UAV~$i$ is
+\subsection{Forces and cables}
+Let $R_i$ rotate body coordinates into world coordinates, $e_3$ point upward, $f_i$ denote total rotor thrust and $F_{c,i}$ the cable force on vehicle $i$. With gravitational acceleration $g=9.81$\,m/s$^2$ and beam contact force $F_{\rm ext}$, translation obeys
 \begin{equation}
-F_{c,i} = \begin{cases}
-T_{c,i}\,\dfrac{\delta_i}{\|\delta_i\|_2}, & \ell_{\text{latch},i}=1 \;\wedge\; \|\delta_i\|_2 > L_c, \\
-0, & \text{otherwise},
+\begin{aligned}
+m_i\dot v_i &= R_i e_3 f_i-m_i g e_3+F_{c,i},\\
+m_b\dot v_b &= -F_{c,1}-F_{c,2}-m_b g e_3+F_{\rm ext}.
+\end{aligned}
+\end{equation}
+The opposite signs reflect the force each cable exerts on its two endpoints. MuJoCo integrates rigid-body rotation for both vehicles and the beam. A cable attached at body offset $r_i$ contributes body torque $r_i\times(R_i^\top F_{c,i})$. Unequal pulls can tilt the beam even when both drones move forward together.
+
+The capsule radius is 0.028\,m. At 0.40\,kg its principal moments are $(29.42,0.16,29.42)$ in units of $10^{-3}$\,kg\,m$^2$ and scale with beam mass. In the same units the simulated airframe moments are $(3.15,3.15,6.03)$, while the controller uses $(4.5,4.5,8.5)$. The nominal controller thus has an inertia mismatch.
+
+Each hook activates a spatial tendon of rest length $L=0.45$\,m. For the tension metric we estimate the pull from tendon length $\ell_i$ and length rate $\dot\ell_i$. With $[x]_+=\max(0,x)$,
+\begin{equation}
+T_i=\begin{cases}
+[k_c(\ell_i-L)+b_c\dot\ell_i]_+,&\text{latched and }\ell_i>L,\\
+0,&\text{otherwise}.
 \end{cases}
 \end{equation}
-with unilateral pull-only magnitude $T_{c,i}=\max\!\bigl(0,\; k_c(\|\delta_i\|_2 - L_c) + b_c \dot{\ell}_i\bigr)$, unstretched length $L_c=0.45$\,m, $k_c=700$\,N/m, and $b_c=18$\,N$\cdot$s/m. Because latching occurs with $\|\delta_i\|_2 \le L_c$, initial engagement induces zero tension snap, and release enforces a $2$-step Schmitt hysteresis ($\lambda_i < 0.30$ for $0.2$\,s).
+Here $k_c=700$\,N/m and $b_c=18$\,N\,s/m. This diagnostic excludes compression and slack. The simulation itself uses MuJoCo's tendon spring and damping settings.
 
-\subsection{Observation Space, Action Space, and Metrics (M1--M9)}
-At $10$\,Hz ($\Delta t_\pi = 0.1$\,s), all deployable policies observe two fixed oblique $256\times 256$ RGB views (\texttt{cam\_top\_oblique} at $\sim 57^\circ$ elevation and \texttt{cam\_side\_oblique} at $\sim 25^\circ$, zero nadir occlusion) plus a noisy $20$-D proprioceptive vector
+\subsection{Inputs, outputs and timing}
+Physics advances at 500\,Hz and flight control at 100\,Hz. The policy interface supplies observations and accepts commands at 10\,Hz. Two fixed oblique cameras provide $256\times256$ RGB images from elevations of about $57^\circ$ and $25^\circ$. The 20 state entries comprise each drone's position, velocity and roll, pitch and yaw, plus two latch flags. Additive Gaussian noise has standard deviations of 5\,mm, 10\,mm/s and 5\,mrad for these three continuous quantities. The eight actions specify two three-dimensional positions and two latch commands. Desired yaw is zero.
+
+\subsection{Evaluation measures}
+M1 is the fraction of successful episodes. M2 is final horizontal center error in centimeters. Over dual-latched samples we measure RMS separation error from 0.90\,m (M3), peak absolute beam tilt (M4) and mean tension imbalance (M5). M5 averages $100|T_1-T_2|/(T_1+T_2)$ only when $T_1+T_2>0.20m_bg$. The evaluator uses the true mass for this mask.
+
+For M6 we average the two positive vertical tracking errors at each carrying sample, then take the RMS over $N$ samples. For heights in meters the result in centimeters is
 \begin{equation}
-s_t = [p_1, v_1, \text{rpy}_1, p_2, v_2, \text{rpy}_2, \ell_{\text{latch},1}, \ell_{\text{latch},2}]^\top \in \mathbb{R}^{20}
+{\rm M6}=100\sqrt{\frac{1}{N}\sum_t
+\left(\frac{[z_{1,d}-z_1]_+ +[z_{2,d}-z_2]_+}{2}\right)^2}.
 \end{equation}
-corrupted by additive Gaussian sensor noise ($\sigma_p=5$\,mm, $\sigma_v=10$\,mm/s, $\sigma_{\text{rpy}}=5$\,mrad) with zero privileged mass or beam-pose leakage. Policies emit an $8$-D setpoint vector
+M7 is time to release, M8 measures computation per decision and M9 assigns a single failure category. M2 and M7 summarize successes only. M3--M6 include failed carries with available measurements. This distinction matters when a method rarely reaches the target.
+
+\section{Classical planning and control}
+\subsection{Scene estimation and shared path}
+C-Priv reads the simulator's scene coordinates. C-CV instead uses OpenCV~\cite{bradski2000opencv} on the upper oblique image. It filters the image, thresholds hue, saturation and value, and locates the centroids of the eyelet and pad masks. For pixel $(u,v)$, camera intrinsics $K$ and camera-to-world rotation $R_{cw}$, define $d=R_{cw}K^{-1}[u,v,1]^\top$. A known object plane at height $z_p$ gives the world point
 \begin{equation}
-a_t = [x_{1,\text{des}}, y_{1,\text{des}}, z_{1,\text{des}}, x_{2,\text{des}}, y_{2,\text{des}}, z_{2,\text{des}}, \lambda_{1}, \lambda_{2}]^\top \in \mathbb{R}^{8},
+p_w=p_{\rm cam}+\frac{z_p-p_{{\rm cam},z}}{d_z}d .
 \end{equation}
-with desired yaw locked at $\psi_{1,\text{des}}=\psi_{2,\text{des}}=0$.
+C-CV caches the initial estimates. When a mask is missing, it substitutes the nominal coordinate of that marker or pad. Thus calibration, known heights and workspace priors all contribute to performance.
 
-All methods are evaluated on identical deterministic seeds using nine canonical metrics: \textbf{M1} Success Rate (SR, $\%$, with $95\%$ Wilson CI~\cite{wilson1927probable}); \textbf{M2} Final beam centroid placement error (cm); \textbf{M3} Inter-UAV carry separation error $|r - d_{\text{nom}}|$ RMS (cm); \textbf{M4} Peak beam tilt $\max_t |\theta_{\text{beam}}(t)|$ ($^\circ$); \textbf{M5} Tension imbalance $|T_1-T_2|/(T_1+T_2)$ ($\%$, masked to $T_1+T_2 > 0.20\,m_b g$); \textbf{M6} Inner-loop UAV vertical tracking droop (PD sag)
+Both planners parse the requested color and use synchronized minimum-jerk segments. They approach the eyelets, descend and latch, lift to a nominal 0.90\,m cruise height, cross the hurdle, then lower and release the beam. A changed instruction redirects the planner to the other pad.
+
+\subsection{Flight controller}
+Each drone has a geometric tracker based on Lee et al.~\cite{lee2010geometric}. We use $e_p=p-p_d$ and $e_v=v-v_d$. The position error norm is limited to 0.45\,m. The smoothed waypoint velocity is limited to 1.5\,m/s. With zero feedforward acceleration, the commanded force and latched integral update are
 \begin{equation}
-\text{M6} = \mathrm{RMS}_{t\in\mathcal{T}_{\text{carry}}}\!\left(\tfrac{1}{2}\bigl([z_{1,\text{des}}-z_1]_+ + [z_{2,\text{des}}-z_2]_+\bigr)\right)\;\text{(cm)},
+\begin{aligned}
+F_d&=-K_pe_p-K_ve_v+mge_3+F_{I,z}e_3,\\
+F_{I,z}^{+}&=\operatorname{clip}(F_{I,z}-k_I e_{p,z}\Delta t,-2,10)\ {\rm N}.
+\end{aligned}
 \end{equation}
-which directly measures controller droop $z_{\text{des}}-z$ (remaining $\approx m_b g / (2K_{p,z})$ under PD-only flight even when $\Phi_{\text{coop}}$ raises $z_{\text{des}}$ so that physical beam bottom height $z_{\text{beam,bot}}$ clears the $25$\,cm hurdle); \textbf{M7} Successful completion time (s); \textbf{M8} Per-decision compute latency (ms); and \textbf{M9} Mutually exclusive failure mode taxonomy (\texttt{missed\_latch}, \texttt{hurdle\_collision}, \texttt{drop\_unlatch}, \texttt{wrong\_pad}, \texttt{uav\_collision}, \texttt{placement\_oob}, \texttt{timeout}). Crucially, to eliminate survivor bias, carry metrics M3--M6 are averaged across \emph{all} dual-latched episodes rather than successful rollouts alone.
+The diagonal gains are $K_p=(12,12,14)$\,N/m and $K_v=(6.8,6.8,7.2)$\,N\,s/m. With $k_I=24$\,N/(m\,s) and $\Delta t=0.01$\,s, flying below the command increases upward force. The integrator decays by a factor $1-5\Delta t$ per step after release. C-Priv, C-CV and V-Naive+Int use it. V-Naive and V-Guided set the integral contribution to zero.
 
-\section{Methods: Classical Decoupled SE(3) Control \& Vision}
+We bound the vertical force from below at 1.5\,N and limit desired tilt to $32^\circ$. The thrust axis follows the desired force direction. Projecting the force onto the current body vertical gives collective thrust, clipped to $[0.5,24]$\,N. Attitude and rate feedback use gains $(1.6,1.6,0.45)$ and $(0.24,0.24,0.10)$ with gyroscopic compensation. An X-4 mixer allocates thrust and torque to four rotors using a projected arm of $0.15/\sqrt{2}$\,m and yaw coefficient 0.016\,m. Each rotor supplies up to 6\,N. At the maximum 1.0\,kg payload, total available thrust divided by combined weight is $48/(2.6g)=1.88$.
 
-\subsection{100\,Hz Geometric SE(3) Controller and X-4 Rotor Mixer}
-Our classical baselines (\texttt{C-Priv}, \texttt{C-CV}) execute two decoupled single-UAV Lee et al.~\cite{lee2010geometric} geometric $\mathrm{SE}(3)$ trackers coordinated by a shared kinematic virtual-structure planner (contrasting with coupled payload-state controllers~\cite{lee2013geometric,sreenath2013trajectory,li2023nmpc}). The identical $100$\,Hz inner loop also executes beneath every VLA policy.
 
-Given policy waypoint $p_{i,\text{des}}$ and smoothed finite-difference velocity $v_{i,\text{des}}$ (clamped to $1.5$\,m/s; zero feedforward acceleration $a_{i,\text{des}}=0$), let $e_{p,i} = p_i - p_{i,\text{des}}$ (norm-clamped to $0.45$\,m) and $e_{v,i} = v_i - v_{i,\text{des}}$. The desired world translational force is
+\section{SmolVLA and cooperative guidance}
+\subsection{Demonstrations and training}
+We collected perturbed C-Priv demonstrations using a DART-inspired procedure~\cite{laskey2017dart}. The expert used integral feedback. We sampled mass uniformly over $[0.20,0.60]$\,kg and cruise height over $[0.85,0.96]$\,m. Lateral displacement ranged over $\pm0.22$\,m and yaw over $\pm18^\circ$. We held random position disturbances for 15--25 steps and smoothed the transitions so that the expert could demonstrate recovery.
+
+Of 550 attempts, 191 were rejected. The remaining 359 episodes contain 51,259 frames at 10\,Hz, with 171 blue and 188 red targets. We included 50 post-latch retargeting segments with a constant instruction within each segment. This avoids training on a 50-step sequence with contradictory targets. We sorted the episodes by seed and periodically reserved 18 for validation, leaving 341 for training. Accepted seeds range from 0 to 548 and do not overlap with the evaluation seeds. We report the 20,000-step checkpoint. No separate validation loss was recorded.
+
+We fine-tuned SmolVLA (450 million parameters) from the \texttt{lerobot/smolvla\_base} checkpoint with LeRobot v0.7.0~\cite{cadene2024lerobot} on a 24\,GB NVIDIA L4. We froze the SigLIP visual encoder and the 16 retained SmolVLM2 layers. We trained the state and action projections and the action expert, which uses 0.75 times the backbone width and combines self-attention with cross-attention. The two images were padded and resized to $512\times512$, with one empty camera slot. Prompts used up to 48 tokens. State and action vectors were standardized and padded to 32 entries.
+
+We used BF16, batches of 32, and AdamW with peak learning rate $10^{-4}$, $\beta=(0.9,0.95)$, weight decay $10^{-10}$ and gradient clipping at 10. After 1,000 warmup steps, the learning rate followed a cosine schedule toward $2.5\times10^{-6}$ at 30,000 steps. Training ended before that schedule finished.
+
+\subsection{Predicting an action sequence}
+For observations $o$, normalized expert actions $A$ and Gaussian noise $\epsilon$, define $x_t=(1-t)A+t\epsilon$. Here $t$ is flow time, separate from simulation time. The model learns the velocity of this interpolation~\cite{lipman2023flow} by minimizing
 \begin{equation}
-F_{i,\text{des}} = -K_p e_{p,i} - K_v e_{v,i} + m_i g e_3 + F_{I,i},
-\label{eq:fdes}
+\mathcal L=\mathbb E\|v_\theta(x_t,o,t)-(\epsilon-A)\|_2^2 .
 \end{equation}
-with $K_p=\mathrm{diag}(12.0, 12.0, 14.0)$\,N/m and $K_v=\mathrm{diag}(6.8, 6.8, 7.2)$\,N$\cdot$s/m. The vertical integral compensator $F_{I,i}=[0, 0, F_{I,z,i}]^\top$ accumulates negative height error exclusively while dual-latched:
+At inference, ten explicit Euler steps run from noise at $t=1$ toward actions at $t=0$, with $x_{t+\Delta t}=x_t+\Delta t\,v_\theta$ and $\Delta t=-0.1$. We predict 50 actions and execute the first ten before replanning. For guidance we estimate the clean sequence before sampling finishes:
 \begin{equation}
-F_{I,z,i}(t) = \mathrm{clip}\!\left(-k_{I,z}\!\int_{t_{\text{latch}}}^{t} e_{p,z,i}(\tau)\,d\tau,\; -2.0,\; +10.0\right)\text{\,N},
-\label{eq:fint}
+\hat A=x_t-t\,v_\theta(x_t,o,t).
 \end{equation}
-with $k_{I,z}=24.0$\,N/(m$\cdot$s). When unlatched, $F_{I,z,i}$ decays exponentially ($F_{I,z,i}\leftarrow(1-5\Delta t)F_{I,z,i}$) to prevent upward jumps after payload release. Notice the consistent negative-feedback signs in \eqref{eq:fdes}--\eqref{eq:fint}: downward sag ($e_{p,z,i}<0$) integrates to positive upward force $F_{I,z,i}>0$, which adds directly to $F_{i,\text{des}}$. Integral compensation is \emph{enabled} in \texttt{C-Priv}/\texttt{C-CV}/\texttt{V-Naive+Int} and \emph{disabled} in \texttt{V-Naive}/\texttt{V-Guided}.
+Substituting the target velocity gives $(1-t)A+t\epsilon-t(\epsilon-A)=A$. Prediction errors make this an estimate in practice.
 
-To enforce thrust positivity and a $32^\circ$ tilt bound, we clamp $F_{i,\text{des},z}\ge 1.5$\,N and scale horizontal components whenever $\|F_{i,\text{des},xy}\|_2 > F_{i,\text{des},z}\tan 32^\circ$. The desired body attitude $R_{d,i}=[b_{1,d}, b_{2,d}, b_{3,d}]\in\mathrm{SO}(3)$ is constructed from $b_{3,d}=F_{i,\text{des}}/\|F_{i,\text{des}}\|_2$, heading vector $b_{1,c}=[\cos\psi_d,\sin\psi_d,0]^\top$, $b_{2,d}=(b_{3,d}\times b_{1,c})/\|b_{3,d}\times b_{1,c}\|_2$, and $b_{1,d}=b_{2,d}\times b_{3,d}$. Collective thrust and body torque follow Lee et al.~\cite{lee2010geometric}:
-\begin{align}
-f_{i,\text{tot}} &= \mathrm{clip}\bigl(F_{i,\text{des}}^\top R_i e_3,\; 0.5,\; 24.0\bigr)\,\text{N}, \\
-e_{R,i} &= \tfrac{1}{2}\bigl(R_{d,i}^\top R_i - R_i^\top R_{d,i}\bigr)^\vee, \quad e_{\omega,i} = \omega_i, \\
-\tau_i &= -K_R e_{R,i} - K_\omega e_{\omega,i} + \omega_i \times \mathcal{I}_{\text{ctrl}}\omega_i,
-\end{align}
-with $K_R=\mathrm{diag}(1.6, 1.6, 0.45)$ and $K_\omega=\mathrm{diag}(0.24, 0.24, 0.10)$. Individual motor thrusts $f_i=[f_{i,0}, f_{i,1}, f_{i,2}, f_{i,3}]^\top$ (FR-CCW, FL-CW, RL-CCW, RR-CW) are obtained by inverting the symmetric X-4 allocation matrix $M_{\text{X4}}$ and clipping to $[0, 6.0]$\,N:
+\subsection{Estimating the missing lift}
+The upward thrust component $f_{i,z}$ supports the vehicle, accelerates it and counters cable pull. We estimate the average load on each drone without reading the payload mass:
 \begin{equation}
-\begin{bmatrix} f_{i,\text{tot}} \\ \tau_{i,x} \\ \tau_{i,y} \\ \tau_{i,z} \end{bmatrix}
-=
-\begin{bmatrix}
-1 & 1 & 1 & 1 \\
--d_a & d_a & d_a & -d_a \\
--d_a & -d_a & d_a & d_a \\
--k_m & k_m & -k_m & k_m
-\end{bmatrix}
-\begin{bmatrix} f_{i,0} \\ f_{i,1} \\ f_{i,2} \\ f_{i,3} \end{bmatrix}.
+\hat F=\left[\tfrac12\sum_{i=1}^{2}
+\big(f_{i,z}-m_i(g+a_{i,z})\big)\right]_+ .
 \end{equation}
+Simulation estimates vertical acceleration by differencing noisy vertical velocities at 100\,Hz. An onboard IMU would instead require rotating specific force into world coordinates and subtracting $g$ from its vertical component.
 
-\subsection{Oblique Ray-Plane Perception (\texttt{C-CV}) and Virtual Planner}
-Whereas oracle \texttt{C-Priv} reads ground-truth eyelets and pad centers, \texttt{C-CV} estimates green/magenta beam endpoints ($z_{\text{plane}}=0.045$\,m) and blue/red pad centers ($z_{\text{plane}}=0.008$\,m) strictly from \texttt{cam\_top\_oblique} RGB frames before descent using OpenCV~\cite{bradski2000opencv}: a $3\times 3$ median blur, HSV color thresholding, morphological opening, and intensity-weighted centroid $(u,v)$. Inverting intrinsics $K$ and extrinsics $(p_{\text{cam}}, R_{c2w})$ intersects each camera ray with its horizontal plane:
-\begin{equation}
-p_w = p_{\text{cam}} + \frac{z_{\text{plane}} - p_{\text{cam},z}}{\bigl(R_{c2w} K^{-1}[u, v, 1]^\top\bigr)_z}\, R_{c2w} K^{-1}[u, v, 1]^\top.
-\end{equation}
-A shared five-stage minimum-jerk virtual-structure state machine (\emph{Approach} $\to$ \emph{Descend/Latch} $\to$ \emph{Lift} to $z_{\text{cruise}}=0.90$\,m $\to$ \emph{Transport} over hurdle $\to$ \emph{Descend/Release}) converts localized coordinates into synchronized $10$\,Hz $8$-D setpoints and replans immediately whenever a mid-flight prompt change flips the target pad.
+At 10\,Hz we update $\bar F^+=0.75\bar F+0.25\hat F$ and compute $\Delta z=\operatorname{clip}(\bar F^+/K_{p,z},0,0.42)$\,m. The estimate resets when the vehicles unlatch. Filtering reduces the effect of velocity noise but delays the response when cables first tighten.
 
-\section{Methods: SmolVLA and \texorpdfstring{$\Phi_{\text{coop}}$}{Phi\_coop} Guided Sampling}
-
-\subsection{Chunk-Safe DART Dataset and SmolVLA Fine-Tuning}
-To train a goal-conditioned VLA without corrupting $H=50$ action chunks, we collect demonstrations via Disturbances Augmenting Rollout Trajectories (\texttt{DART})~\cite{laskey2017dart} around \texttt{C-Priv} over $m_b\sim\mathcal{U}[0.18,0.65]$\,kg, $z_{\text{cruise}}\sim\mathcal{U}[0.85,0.96]$\,m, $\Delta y\sim\mathcal{U}[-0.22,0.22]$\,m, and $\Delta\psi_b\sim\mathcal{U}[-18^\circ,18^\circ]$, injecting bounded Ornstein--Uhlenbeck carry perturbations and rejecting failed trajectories ($191$ filtered). To enable Tier B mid-flight switches without mid-chunk goal contradiction, $50$ demonstrations are dedicated post-latch re-targeting sub-episodes with constant prompts across every $50$-step chunk. The resulting LeRobot~v3 dataset contains \textbf{$359$ episodes} ($341$ train / $18$ validation, $171$ blue / $188$ red, $51{,}259$ frames at $10$\,Hz), strictly disjoint from all test seeds ($1000\dots 2009$).
-
-We fine-tune pretrained \texttt{lerobot/smolvla\_base}~\cite{shukor2025smolvla} (450M total parameters; \texttt{SmolVLM2-500M-Video-Instruct} backbone~\cite{marafioti2025smolvlm} truncated to $16$ layers with interleaved cross- and self-attention plus a $0.75\times$-width conditional flow-matching action expert) in LeRobot~\cite{cadene2024lerobot} v0.7.0 on one Google Colab NVIDIA~L4 (24\,GB). Following standard \texttt{smolvla\_base} fine-tuning defaults, both the SigLIP vision encoder and VLM language layers remain frozen (\texttt{freeze\_vision\_encoder=True}, \texttt{train\_expert\_only=True}, \texttt{train\_state\_proj=True}) while training the flow-matching expert and state/action projections. Dual $256\times 256$ images are aspect-padded to $512\times 512$ with one empty camera slot (\texttt{empty\_cameras=1}), prompts are tokenized to max length $48$, and $20$-D state / $8$-D action vectors are zero-padded to $32$-D under \texttt{MEAN\_STD} normalization. Training runs for $20{,}000$ steps (\texttt{batch\_size=32}, BF16 mixed precision, PyAV decoding) using AdamW ($\text{lr}=10^{-4}$, $\beta=(0.9, 0.95)$, weight decay $10^{-10}$, gradient clip $10.0$) with $1{,}000$-step linear warmup and cosine decay ($30{,}000$-step schedule toward $2.5\times 10^{-6}$), minimizing conditional flow-matching MSE~\cite{lipman2023flow}:
-\begin{equation}
-\mathcal{L}_{\text{FM}}(\theta) = \mathbb{E}_{t\sim p(t),\, A,\, \epsilon\sim\mathcal{N}(0,I)}\!\left[\bigl\|v_\theta(x_t, o, t) - (\epsilon - A)\bigr\|_2^2\right],
-\end{equation}
-where $x_t = t\epsilon + (1-t)A$. At deployment, the model predicts $H=50$ steps via $N_{\text{ODE}}=10$ Euler iterations and executes $n_{\text{exec}}=10$ steps ($1.0$\,s) open-loop before re-querying.
-
-\subsection{Test-Time Flow-Matching Physics Guidance (\texorpdfstring{$\Phi_{\text{coop}}$}{Phi\_coop})}
-LeRobot's \texttt{SmolVLAPolicy} integrates backward from Gaussian noise ($t=1$) to clean action ($t=0$) with step $\Delta t = -1/N_{\text{ODE}} = -0.1$ using velocity field $u_t = \epsilon - A$:
-\begin{equation}
-x_{t+\Delta t} = x_t + \Delta t\,v_\theta(x_t, o, t).
-\end{equation}
-Hence the exact one-step clean action estimate in normalized $32$-D space is
-\begin{equation}
-\hat{A}_{\text{norm}} = x_t - t\,v_\theta(x_t, o, t) \in \mathbb{R}^{H\times 32},
-\end{equation}
-verified algebraically as $t\epsilon + (1-t)A - t(\epsilon - A) = A$ (confirmed to $<10^{-12}$ identity error in automated unit tests). Unnormalizing only the active $6$-D UAV position slice $\hat{A}_{\text{phys}} = \mu_{[:6]} + \sigma_{[:6]} \odot \hat{A}_{\text{norm}}[:, :6]$ (leaving latches $[6{:}8]$ and padding $[8{:}32]$ bit-for-bit invariant), we define the cooperative physical energy over waypoints $(p_{1,k}, p_{2,k})$ for $k=0,\dots,H-1$:
-\begin{align}
-\Phi_{\text{coop}}(\hat{A}_{\text{phys}}) &= \sum_{k=0}^{H-1} w_k \Bigl[
-  \tfrac{1}{2}\lambda_z \gamma_{\text{carry}} m_{k,\text{desc}} \bigl[\bar{z}_{\text{ref},k} + \Delta z - \bar{z}_k\bigr]_+^2 \nonumber \\
-  &\quad + \tfrac{1}{2}\lambda_{\text{sep}} \bigl(r_k - d_{\text{nom}}\bigr)^2
-  + \tfrac{1}{2}\lambda_{\text{lev}} \gamma_{\text{carry}} (z_{1,k} - z_{2,k})^2
-\Bigr],
-\end{align}
-where $\bar{z}_k=\frac{1}{2}(z_{1,k}+z_{2,k})$, $r_k=\sqrt{\|p_{1,k}-p_{2,k}\|_2^2 + \varepsilon^2}$ ($\varepsilon=10^{-4}$\,m guarantees finite gradients even at $p_1=p_2$), and horizon weights $w_k=1$ for $k<10$, decaying as $0.97^{k-9}$ for $k\ge 10$.
+\subsection{Correcting the predicted waypoints}
+We convert the estimated positions back to meters. At the first active step ($t\leq0.70$) we store the predicted mean height profile $z^0_k$. For predicted positions $p_{1,k},p_{2,k}$ with mean height $\bar z_k$, define three errors:
 \begin{itemize}
-    \item \emph{Self-Referential Reference \& Oracle-Free Descent Mask:} On the first active ODE step ($t\le 0.70$) of each chunk, $\bar{z}_{\text{ref},k}$ snapshots the unguided policy profile $\bar{z}_{\text{base},k}$. To avoid opposing deliberate landing descent, $m_{k,\text{desc}}=0$ whenever $\bar{z}_{\text{base},k+5} - \bar{z}_{\text{base},k} < -0.035$\,m or $\bar{z}_{\text{base},k} < 0.62$\,m; $\gamma_{\text{carry}}\in\{0,1\}$ activates sag and leveling strictly while dual-latched.
-    \item \emph{Bounded Thrust-Residual $\Delta z$ Estimator (Telemetry Interface):} Without modifying autopilot firmware/gains or querying privileged payload mass, $\Phi_{\text{coop}}$ reads standard onboard vertical thrust projection $f_{i,z}=(R_i e_3 f_{i,\text{tot}})_z$, world vertical acceleration $a_{i,z}$, and nominal vertical stiffness $K_{p,z}=14.0$\,N/m at $10$\,Hz to infer per-UAV cable load from vertical force balance:
-    \begin{equation}
-    \hat{F}_{\text{load},t} = \max\!\bigl(0,\; \tfrac{1}{2}\textstyle\sum_{i=1}^2 \bigl(f_{i,z} - m_i(g + a_{i,z})\bigr)\bigr),
-    \end{equation}
-    smoothed via bounded low-pass filter $\bar{F}_t = (1-\alpha)\bar{F}_{t-1} + \alpha \hat{F}_{\text{load},t}$ ($\alpha=0.25$) and converted to steady-state PD droop compensation $\Delta z_t = \mathrm{clip}(\bar{F}_t / K_{p,z},\, 0,\, 0.42)$\,m (reset to $0$ upon unlatching), where physical hardware computes $a_{i,z} = (R_i a_{\text{imu},i})_z - g$ from body-frame IMU specific force while our $100$\,Hz benchmark estimates $a_{i,z}$ via finite-differenced noisy vertical velocity $(v_{i,z}(t) - v_{i,z}(t-\Delta t))/\Delta t$.
-    \item \emph{Physical-Space Clipped Hook Injection:} The gradient step $\Delta A_{\text{phys}} = \mathrm{clip}(-\eta\,\nabla \Phi_{\text{coop}},\, -0.045, +0.045)$\,m is mapped back via $\sigma_{[:6]}^{-1}$ (preventing $\sigma^2$ axis distortion) and injected through a lightweight hook on \texttt{denoise\_step}: $v_{\text{guided}} = v_\theta + (\Delta A_{\text{phys}} / \sigma_{[:6]})/\Delta t$, preserving VLM KV caching with calibrated defaults $(\lambda_z,\lambda_{\text{sep}},\lambda_{\text{lev}},\eta)=(6.0, 2.0, 2.0, 0.10)$.
+\item Lift shortfall $h_k=[z^0_k+\Delta z-\bar z_k]_+$.
+\item Spacing error $s_k=\sqrt{\|p_{1,k}-p_{2,k}\|^2+\varepsilon^2}-0.90$, with $\varepsilon=10^{-4}$\,m to avoid division by zero.
+\item Height difference $q_k=z_{1,k}-z_{2,k}$.
 \end{itemize}
-
-\section{Mathematical Analysis}
-
-\subsection{Inner-Loop Integral Stability (Unloaded \& Loaded Routh--Hurwitz)}
-Linearizing closed-loop vertical error dynamics $e_z = z_i - z_{i,\text{des}}$ around hover for effective vertical inertia $m_{\text{eff}}$ under \eqref{eq:fdes}--\eqref{eq:fint} with $k_{v,z}=7.2$ and $k_{p,z}=14.0$ yields the third-order characteristic polynomial:
+The penalty for a sequence of $H=50$ actions is
 \begin{equation}
-s^3 + \frac{k_{v,z}}{m_{\text{eff}}}s^2 + \frac{k_{p,z}}{m_{\text{eff}}}s + \frac{k_{I,z}}{m_{\text{eff}}} = 0.
+\Phi=\tfrac12\sum_{k=0}^{H-1}w_k
+\left(\lambda_z\gamma m_k h_k^2+\lambda_s s_k^2+
+\lambda_l\gamma q_k^2\right).
 \end{equation}
-By the Routh--Hurwitz criterion, asymptotic stability requires $0 < k_{I,z} < (k_{v,z} k_{p,z})/m_{\text{eff}}$:
-\begin{itemize}
-    \item \emph{Unloaded hover ($m_{\text{eff}}=m_u=0.80$\,kg):} Ceiling is $(7.2\times 14.0)/0.80 = 126.0$\,N/(m$\cdot$s), giving a \textbf{$5.25\times$} gain margin at $k_{I,z}=24.0$.
-    \item \emph{Worst-case rigidly coupled $1.0$\,kg load ($m_{\text{eff}}=m_u + m_b/2 = 1.30$\,kg):} Ceiling lowers to $(7.2\times 14.0)/1.30 = \mathbf{77.54}$\,N/(m$\cdot$s), still preserving a \textbf{$3.23\times$} gain margin.
-\end{itemize}
-Note that Routh--Hurwitz establishes asymptotic stability rather than zero overshoot: at $m_u=0.80$\,kg, the dominant complex poles ($-0.935 \pm 1.83j$, damping ratio $\zeta \approx 0.456$) exhibit mild underdamped step response, while integrator windup and post-release overshoot are prevented explicitly by the asymmetric $[-2.0, +10.0]$\,N clamp and post-unlatch exponential decay.
+We use weights $(\lambda_z,\lambda_s,\lambda_l)=(6,2,2)$. The flag $\gamma$ enables lift and leveling while both hooks are engaged. The mask $m_k$ disables lift when the reference falls by more than 3.5\,cm over five steps or lies below 0.62\,m. Otherwise the correction could oppose landing. The first ten weights $w_k$ equal one, followed by $0.97^{k-9}$.
 
-\subsection{Contraction and Boundedness of \texorpdfstring{$\Phi_{\text{coop}}$}{Phi\_coop} Guidance}
-\begin{proposition}[Spectral Bound \& Single-Step Descent]
-On the operational separation domain $r_k \ge d_{\text{nom}}/2$ at fixed denoising step $t$ (holding $v_\theta$ fixed under the standard Jacobian-free guidance approximation), each single-step waypoint vector $q_k = [p_{1,k}^\top, p_{2,k}^\top]^\top \in \mathbb{R}^6$ induces a $C^1$-piecewise-smooth energy whose physical Hessian spectral norm is uniformly bounded by
+For each of seven active steps we clip each coordinate of $-\eta\nabla\Phi$ to $\pm0.045$\,m with $\eta=0.10$. We divide by the corresponding action standard deviation and add the normalized correction divided by $\Delta t$ to the predicted velocity. The Euler update then applies the desired position correction. The two latch commands receive no direct correction.
+
+\section{Analysis}
+\subsection{Droop and clearance}
+Consider level flight with equal load sharing, constant references and negligible vertical acceleration. Each drone must generate an extra $m_bg/2$ upward. With the integral term disabled, the proportional error supplies this force:
 \begin{equation}
-\|\nabla^2_{q_k} \Phi_{\text{coop}}\|_2 \le L_\Phi = \max\!\left(\tfrac{1}{2}\lambda_z,\; 2\lambda_{\text{lev}} + 2\lambda_{\text{sep}}\right).
-\label{eq:lipschitz}
+\delta_z=z_d-z\simeq\frac{m_bg}{2K_{p,z}} .
+\label{eq:droop}
 \end{equation}
-For step size $\eta$ satisfying $\eta L_\Phi < 2$, unclipped gradient descent $q_k^+ = q_k - \eta \nabla_{q_k}\Phi_{\text{coop}}(q_k)$ guarantees monotonic single-step energy reduction $\Phi_{\text{coop}}(q_k^+) \le \Phi_{\text{coop}}(q_k) - \eta(1 - \tfrac{1}{2}\eta L_\Phi)\|\nabla_{q_k}\Phi_{\text{coop}}\|_2^2$.
-\end{proposition}
-\noindent\emph{Proof:} Decompose vertical coordinates into orthonormal collective and differential modes $u_+ = \frac{1}{\sqrt{2}}[0,0,1,0,0,1]^\top$ and $u_- = \frac{1}{\sqrt{2}}[0,0,1,0,0,-1]^\top$. The sag hinge Hessian $\nabla^2_{q_k}\Phi_{\text{sag}} = \frac{1}{2}\lambda_z \mathbb{I}_{\text{hinge}>0}\, u_+ u_+^\top$ acts strictly along $u_+$ (eigenvalue $\le \frac{1}{2}\lambda_z$) and is \emph{orthogonal} to both $\Phi_{\text{lev}}$ and $\Phi_{\text{sep}}$, which depend solely on $p_1 - p_2$. Conversely, $\Phi_{\text{lev}}$ and $\Phi_{\text{sep}}$ \emph{couple} along $u_-$: $\nabla^2_{q_k}\Phi_{\text{lev}} = 2\lambda_{\text{lev}}\, u_- u_-^\top$ (eigenvalue $2\lambda_{\text{lev}}$), while $\nabla^2_{p_1-p_2}(\frac{1}{2}\lambda_{\text{sep}}(r_k-d_{\text{nom}})^2) = \lambda_{\text{sep}}\!\left[(1-\frac{d_{\text{nom}}}{r_k})I_3 + \frac{d_{\text{nom}}}{r_k}\hat{u}\hat{u}^\top\right]$ has eigenvalues $\{1, 1 - d_{\text{nom}}/r_k\}\subset[-1, 1]$ on $r_k \ge d_{\text{nom}}/2$. Lifting to $q_k$ via $[I_3, -I_3]^\top[I_3, -I_3]$ doubles the spectral norm to $\le 2\lambda_{\text{sep}}$. By block-orthogonality between $u_+$ and $\mathrm{span}\{p_1 - p_2\}$ plus Weyl's inequality along $u_-$, $\|\nabla^2_{q_k}\Phi_{\text{coop}}\|_2 \le \max(\frac{1}{2}\lambda_z,\; 2\lambda_{\text{lev}} + 2\lambda_{\text{sep}})$, which yields \eqref{eq:lipschitz} and the descent lemma whenever $\eta L_\Phi < 2$. For our calibrated defaults $(6.0, 2.0, 2.0, \eta=0.10)$, $L_\Phi = \max(3.0,\; 4.0 + 4.0) = \mathbf{8.0}$, giving $\eta L_\Phi = 0.80 < 2$ and contraction margin $2/(\eta L_\Phi) = \mathbf{2.50} > 1.0$. Outside $r_k \ge d_{\text{nom}}/2$, $\varepsilon=10^{-4}$\,m and physical clipping ($0.045$\,m/step) guarantee finite, bounded updates everywhere. Finally, because $\bar{F}_t$ is a stable first-order LPF ($\alpha\in(0,1)$) followed by hard saturation $\Delta z_t\in[0, 0.42]$\,m, the sag estimator satisfies \emph{uniform BIBO boundedness} under bounded thrust/IMU noise with zero cumulative drift across $25$\,s rollouts. $\blacksquare$
+For 0.2, 0.4 and 0.6\,kg, the predicted steady errors are 7, 14 and 21\,cm. This explains why the same path can fail as mass increases even with ample motor thrust.
 
-\subsection{Computational Complexity and Hardware Profiling}
-Classical \texttt{C-Priv}/\texttt{C-CV} execute closed-form geometry and $3\times 3$ HSV image processing on CPU in $O(WH + n_{\text{step}})$ ($\mathbf{0.02\text{--}0.05}$\,ms/decision). On an \textbf{NVIDIA~L4 (24\,GB)} GPU, \texttt{SmolVLA} executes VLM prefix attention once per chunk ($O(L_{\text{VLM}}^2 D)$) plus $10$ transformer suffix denoising steps ($\mathbf{383.8\text{--}385.1}$\,ms/chunk). Analytical $\Phi_{\text{coop}}$ requires only $O(H)$ scalar operations over $H\times 6=300$ coordinates with zero neural backpropagation. Because end-to-end CUDA chunk latency exhibits $\sim 4$--$10$\,ms run-to-run jitter (masking small additive costs in total wall time), we measure guidance overhead directly inside the \texttt{denoise\_step} hook: across $10$ ODE steps, $\Phi_{\text{coop}}$ adds exactly $\mathbf{5.24}$\,ms per chunk ($\mathbf{1.37\%}$ compute overhead).
+Let $c$ be the beam-bottom clearance that the nominal command would provide with no tracking error. Using the approximate $c=0.10$\,m reserve inferred from the representative trajectory gives a crossover mass $2K_{p,z}c/g\simeq0.29$\,kg. This estimate helps interpret the observed transition between 0.2 and 0.4\,kg. It depends on the command, cable extension and attachment geometry. We did not independently measure a critical mass.
 
-\section{Experiments and Results}
+\subsection{Effect of restoring integral action}
+For a constant load and an unsaturated vertical tracker with effective mass $m_e=m_i+m_b/2$, differentiating the linear error dynamics eliminates the constant disturbance. The characteristic polynomial is $m_e s^3+k_v s^2+k_p s+k_I$. With positive gains the cubic Routh--Hurwitz condition reduces to
+\begin{equation}
+0<k_I<k_vk_p/m_e .
+\end{equation}
+Taking $k_v=7.2$ and $k_p=14$ gives upper limits of 126.0 unloaded and 77.5 at 1.0\,kg. Both exceed the selected gain of 24. This calculation concerns vertical motion near hover. It excludes saturation, latch transitions, cable swing and contact.
 
-All $940$ closed-loop evaluation rollouts ran under identical deterministic seeds and pinned \texttt{mujoco==3.17.0} dynamics (test seeds strictly disjoint from the $359$-episode training/validation pool): (1) $60$ paired Tier A rollouts/method ($m_b\in\{0.2, 0.4, 0.6\}$\,kg $\times$ Blue/Red pads $\times 10$ seeds \texttt{1000..1009}); (2) $6$ Tier B held-out stress conditions ($n=10$ seeds \texttt{2000..2009} each: heavy $0.8$\,kg and $1.0$\,kg OOD payloads, $\pm 0.30$\,m / $\pm 25^\circ$ OOD beam offsets, mid-flight pad switching at $t_{\text{latch}}+\mathcal{U}[2,4]$\,s, and RGB Gaussian noise $\sigma\in\{0.02, 0.05\}$); (3) $8$ ablation variants ($30$ Tier A rollouts on seeds \texttt{1000..1004} + $10$ Tier B $0.8$\,kg rollouts on seeds \texttt{2000..2009} per variant, Table~\ref{tab:ablation}); and (4) a $4\times 4$ sensitivity sweep ($160$ rollouts, Fig.~\ref{fig:f3}).
+\subsection{Guidance step size and computation}
+For a fixed reference and masks, lifting both drones together gives a maximum penalty curvature of $\lambda_z/2$. Opposite height changes can excite both leveling and spacing, giving an upper curvature bound $L=\max(\lambda_z/2,2\lambda_l+2\lambda_s)=8$. Thus $\eta L=0.80$ is below the isolated gradient descent threshold of 2 by a factor of 2.50. The bound applies to a direct gradient step on the fixed penalty. Denoising changes the estimate at every step, so this argument cannot guarantee closed-loop flight stability.
 
+Finding color masks costs work proportional to the number of pixels during initialization. The cached classical planner then updates a fixed number of waypoints. SmolVLA encodes the observation once per chunk and evaluates the action expert ten times. The analytic correction processes six coordinates per waypoint in $O(H)$ time per active step without backpropagating through the network.
+
+\section{Experiments and results}
+\subsection{Paired evaluation}
+All results use MuJoCo 3.17.0. Tier A varies initial lateral position by up to 0.20\,m and yaw by up to $15^\circ$. It crosses three masses (0.2, 0.4 and 0.6\,kg), two pads and seeds 1000--1009. Tier B uses seeds 2000--2009 for each of six stress conditions. Pairing matches initial scenarios across methods. The neural sampler can still vary between runs.
+
+The four CSV files contain 240 nominal, 220 stress, 320 ablation and 160 sensitivity records. The ablations reuse 80 baseline records, leaving 860 distinct records across 940 rows. We compare methods within each experiment. We report Wilson intervals for success~\cite{wilson1927probable}, means and standard deviations for continuous results, and paired bootstrap intervals for differences. McNemar tests~\cite{mcnemar1947note} use the two counts of trials won by only one method. We use an exact binomial test below 25 discordant outcomes and a continuity-corrected chi-square test otherwise. We report unadjusted comparisons and interpret the ablations as exploratory.
 \begin{table*}[t]
 \centering
-\caption{Main Tier A Results ($n=60$ Paired Rollouts/Method; Carry Metrics M3--M6 Averaged Over All Dual-Latched Episodes) \& Paired Comparisons. M6 Reports Inner-Loop UAV Vertical PD Droop.}
+\caption{Tier A results for 60 matched scenarios per method. Brackets show 95\% intervals. Continuous entries show mean $\pm$ standard deviation. Compute time is per classical call or learned chunk.}
 \label{tab:tier_a}
 \scriptsize
-\begin{tabular}{@{}lcccccccc@{}}
+\resizebox{\linewidth}{!}{\begin{tabular}{@{}lcccccccc@{}}
 \toprule
 Method & SR (\%) [95\% CI] & Place. (cm) & Sep. (cm) & Tilt ($^\circ$) & Imb. (\%) & Droop M6 (cm) & Time (s) & Compute (ms) \\
 \midrule
 \texttt{C-Priv} (oracle) & 100.0 [94.0, 100.0] & 3.51 $\pm$ 1.30 & 0.00 $\pm$ 0.00 & 0.01 $\pm$ 0.00 & 0.0 $\pm$ 0.0 & 4.74 $\pm$ 0.64 & 14.7 $\pm$ 0.0 & 0.02 $\pm$ 0.00 \\
-\texttt{C-CV} (OpenCV) & \textbf{100.0 [94.0, 100.0]} & \textbf{3.66 $\pm$ 1.37} & 0.14 $\pm$ 0.00 & \textbf{0.01 $\pm$ 0.01} & \textbf{0.0 $\pm$ 0.0} & \textbf{4.75 $\pm$ 0.63} & 14.7 $\pm$ 0.0 & 0.05 $\pm$ 0.01 \\
+\texttt{C-CV} (OpenCV) & 100.0 [94.0, 100.0] & 3.66 $\pm$ 1.37 & 0.14 $\pm$ 0.00 & 0.01 $\pm$ 0.01 & 0.0 $\pm$ 0.0 & 4.75 $\pm$ 0.63 & 14.7 $\pm$ 0.0 & 0.05 $\pm$ 0.01 \\
 \texttt{V-Naive} (SmolVLA) & 31.7 [21.3, 44.2] & 4.09 $\pm$ 1.63 & 0.22 $\pm$ 0.06 & 0.39 $\pm$ 0.32 & 0.8 $\pm$ 0.7 & 15.81 $\pm$ 8.02 & 13.8 $\pm$ 0.5 & 385.13 $\pm$ 10.48 \\
-\texttt{V-Guided} ($\Phi_{\text{coop}}$) & 95.0 [86.3, 98.3] & 3.95 $\pm$ 1.95 & \textbf{0.13 $\pm$ 0.03} & 0.29 $\pm$ 0.23 & 0.4 $\pm$ 0.4 & 13.59 $\pm$ 4.43 & \textbf{13.5 $\pm$ 0.7} & 383.75 $\pm$ 3.93 \\
-\midrule
-\multicolumn{2}{l}{\textbf{Paired Comparisons ($\Delta = A - B$)}} & $\Delta$SR (pp) & McNemar $b/c$ & $p$-value & $\Delta$Sep (cm) [95\% CI] & $\Delta$Tilt ($^\circ$) [95\% CI] & $\Delta$M6 (cm) [95\% CI] & $n_{\text{carry}}/n_{\text{succ}}$ \\
-\midrule
-\multicolumn{2}{l}{\texttt{V-Guided} vs.\ \texttt{V-Naive}} & \textbf{+63.3} & 39 / 1 & \textbf{<0.001} & -0.09 [-0.10, -0.07] & -0.09 [-0.18, -0.02] & -2.22 [-3.25, -1.25] & 60 / 18 \\
-\multicolumn{2}{l}{\texttt{V-Guided} vs.\ \texttt{C-CV}} & -5.0 & 0 / 3 & 0.250 & -0.01 [-0.02, -0.00] & +0.28 [0.23, 0.34] & +8.84 [7.91, 9.81] & 60 / 57 \\
-\multicolumn{2}{l}{\texttt{C-CV} vs.\ \texttt{C-Priv}} & +0.0 & 0 / 0 & 1.000 & +0.14 [0.14, 0.14] & +0.01 [0.00, 0.01] & +0.01 [0.01, 0.01] & 60 / 60 \\
+\texttt{V-Guided} ($\Phi_{\text{coop}}$) & 95.0 [86.3, 98.3] & 3.95 $\pm$ 1.95 & 0.13 $\pm$ 0.03 & 0.29 $\pm$ 0.23 & 0.4 $\pm$ 0.4 & 13.59 $\pm$ 4.43 & 13.5 $\pm$ 0.7 & 383.75 $\pm$ 3.93 \\
 \bottomrule
-\end{tabular}
+\end{tabular}}\par\smallskip
+\resizebox{\linewidth}{!}{\begin{tabular}{@{}lccccccc@{}}
+\toprule
+Paired Comparisons ($\Delta = A - B$) & $\Delta$SR (pp) & McNemar $b/c$ & $p$-value & $\Delta$Sep (cm) [95\% CI] & $\Delta$Tilt ($^\circ$) [95\% CI] & $\Delta$M6 (cm) [95\% CI] & $n_{\text{carry}}/n_{\text{succ}}$ \\
+\midrule
+\texttt{V-Guided} vs.\ \texttt{V-Naive} & +63.3 & 39 / 1 & $<0.001$ & -0.09 [-0.10, -0.07] & -0.09 [-0.18, -0.02] & -2.22 [-3.25, -1.25] & 60 / 18 \\
+\texttt{V-Guided} vs.\ \texttt{C-CV} & -5.0 & 0 / 3 & 0.250 & -0.01 [-0.02, -0.00] & +0.28 [0.23, 0.34] & +8.84 [7.91, 9.81] & 60 / 57 \\
+\texttt{C-CV} vs.\ \texttt{C-Priv} & +0.0 & 0 / 0 & 1.000 & +0.14 [0.14, 0.14] & +0.01 [0.00, 0.01] & +0.01 [0.01, 0.01] & 60 / 60 \\
+\bottomrule
+\end{tabular}}
 \end{table*}
 
-\subsection{Tier A Main Benchmark Results (Table~\ref{tab:tier_a} \& Fig.~\ref{fig:f2})}
-As shown in Table~\ref{tab:tier_a}, both \texttt{C-Priv} and \texttt{C-CV} achieve $100.0\%$ Tier A success ($3.51$--$3.66$\,cm placement error), confirming that oblique ray-plane localization adds $<0.15$\,cm tracking loss over ground truth. By contrast, unguided \texttt{V-Naive} succeeds $95\%$ at $m_b=0.2$\,kg ($9/10$ blue, $10/10$ red) yet collapses to \textbf{$0/40$ ($0\%$)} across all $0.4$\,kg and $0.6$\,kg scenarios, incurring $40$ \texttt{hurdle\_collision} failures and $31.7\%$ pooled SR.
+\subsection{Nominal transport}
+Both classical methods completed all 60 scenarios (Table~\ref{tab:tier_a}). V-Naive completed 19 of 20 at 0.2\,kg and none of the 40 heavier trials. V-Guided completed 19, 18 and 20 trials at the three respective masses. Guidance gained 39 successes and lost one relative to V-Naive, a net gain of 63.3 percentage points ($p<0.001$). Against C-CV it lost three and gained none ($p=0.250$). This sample does not establish equivalence.
 
-Injecting $\Phi_{\text{coop}}$ (\texttt{V-Guided}) raises Tier A success to \textbf{$95.0\%$ [$86.3, 98.3$]} ($+63.3$\,pp, McNemar $39/1$, $p<0.001$): $9/10$ at $0.2$\,kg blue, $10/10$ at $0.2$\,kg red, $9/10$ at $0.4$\,kg blue/red, and \textbf{$20/20$ ($100\%$)} at the heaviest $0.6$\,kg Tier A mass. \texttt{V-Guided} eliminates \emph{all} hurdle collisions ($0/60$ vs.\ $40/60$; the only $3$ failures are slight \texttt{placement\_oob} beyond the $12$\,cm centroid boundary, yielding $p=0.250$ vs.\ \texttt{C-CV}) and matches \texttt{C-CV}'s separation error ($0.13$ vs.\ $0.14$\,cm).
-
-Note how M6 reflects inner-loop PD droop rather than physical obstacle height: across $\{0.2, 0.4, 0.6\}$\,kg, \texttt{V-Guided}'s mean M6 droop is $\{8.25, 13.56, 18.98\}$\,cm---matching the theoretical steady-state PD offset $m_b g/(2K_{p,z}) = \{7.01, 14.01, 21.02\}$\,cm---yet $\Phi_{\text{coop}}$ pre-lifts $z_{\text{des}}$ by $\Delta z$ so the actual beam clears the hurdle cleanly. In the paired $0.6$\,kg trace (Fig.~\ref{fig:f2}), \texttt{V-Naive} peaks at only $17.1$\,cm beam bottom height and jams on the $25.0$\,cm hurdle, whereas \texttt{V-Guided} peaks at $29.7$\,cm bottom height and maintains a minimum $28.5$\,cm ($+3.5$\,cm physical clearance) across $x\in[-0.15, 0.15]$\,m, completing delivery in $13.5$\,s.
-
+Figure~\ref{fig:f2} shows why M6 and clearance answer different questions. At 0.6\,kg the unguided beam bottom reached only 17.1\,cm. Guidance raised the command enough to reach 29.7\,cm and maintain at least 28.5\,cm near the hurdle, a 3.5\,cm margin. The drones still tracked below the raised command. Across Tier A, guided M6 was 13.59\,cm despite 95\% success.
 \begin{figure}[t]
     \centering
     \includegraphics[width=\linewidth]{F2_rollout_timeseries.pdf}
-    \caption{Paired $0.6$\,kg blue rollout time-series (\texttt{seed=1000}): unguided \texttt{V-Naive} peaks at $17.1$\,cm beam bottom height and collides with the $25$\,cm hurdle (red dashed), whereas $\Phi_{\text{coop}}$ lifts to $29.7$\,cm ($+3.5$\,cm clearance across the hurdle) while holding $<0.4$\,cm separation error and $<0.5^\circ$ tilt.}
+    \caption{Blue target, 0.6\,kg, seed 1000. The height trace compares the beam bottom with the 25\,cm hurdle. M6 measures UAV tracking error relative to each command.}
     \label{fig:f2}
 \end{figure}
-
-\subsection{Tier B Stress Robustness \& Failure Breakdown (Tables~\ref{tab:tier_b}--\ref{tab:m9})}
 \begin{table}[t]
 \centering
-\caption{Tier B Held-Out Stress ($n=10$/Condition; Cell: SR\% / Droop M6 cm).}
+\caption{Stress tests with ten trials per cell. Entries give success rate and M6 in centimeters. The pooled reference uses 60 trials.}
 \label{tab:tier_b}
 \setlength{\tabcolsep}{3.5pt}
 \scriptsize
-\begin{tabular}{@{}lcccc@{}}
+\resizebox{\linewidth}{!}{\begin{tabular}{@{}lcccc@{}}
 \toprule
 Condition & \texttt{C-Priv} & \texttt{C-CV} & \texttt{V-Naive} & \texttt{V-Guided} \\
 \midrule
@@ -335,131 +250,119 @@ Tier A ref.\ (pooled) & 100\% / 4.7 & 100\% / 4.8 & 32\% / 15.8 & 95\% / 13.6 \\
 OOD Mass $0.8$\,kg & 100\% / 6.4 & 100\% / 6.4 & 0\% / 26.9 & 0\% / 28.4 \\
 OOD Mass $1.0$\,kg & 100\% / 7.2 & 100\% / 7.2 & 0\% / 17.8 & 0\% / 39.9 \\
 OOD Offset $\pm 0.30$\,m / $\pm 25^\circ$ & 100\% / 4.6 & 100\% / 4.7 & 0\% / 13.2 & 90\% / 13.5 \\
-Mid-Flight Pad Switch & 100\% / 4.8 & 100\% / 4.8 & 0\% / 13.5 & \textbf{100\%} / 13.6 \\
+Mid-Flight Pad Switch & 100\% / 4.8 & 100\% / 4.8 & 0\% / 13.5 & 100\% / 13.6 \\
 Cam Noise L1 ($\sigma=0.02$) & N/A$^\dagger$ & 100\% / 4.6 & 0\% / 13.8 & 80\% / 13.7 \\
 Cam Noise L2 ($\sigma=0.05$) & N/A$^\dagger$ & 100\% / 4.6 & 0\% / 13.4 & 80\% / 13.5 \\
 \bottomrule
 \multicolumn{5}{@{}l@{}}{\tiny $^\dagger$\texttt{C-Priv} reads ground-truth state directly and is invariant to RGB pixel noise.}
-\end{tabular}
+\end{tabular}}
 \end{table}
-
 \begin{table}[t]
 \centering
-\caption{Exclusive Failure-Mode Breakdown (M9 Counts Across Tier A and Tier B). Zero Occurrences of \texttt{missed\_latch}, \texttt{drop\_unlatch}, \texttt{wrong\_pad}, or \texttt{uav\_collision}.}
+\caption{Exclusive evaluator categories for the observed failures (M9). Counts include successful trials for comparison.}
 \label{tab:m9}
 \setlength{\tabcolsep}{3.5pt}
 \scriptsize
-\begin{tabular}{@{}llcccc@{}}
+\resizebox{\linewidth}{!}{\begin{tabular}{@{}llcccc@{}}
 \toprule
 Tier & Method ($n$) & Success & \texttt{hurdle\_coll.} & \texttt{place\_oob} & \texttt{timeout} \\
 \midrule
 \multirow{4}{*}{Tier A} & \texttt{C-Priv} ($60$) & 60 & 0 & 0 & 0 \\
  & \texttt{C-CV} ($60$) & 60 & 0 & 0 & 0 \\
  & \texttt{V-Naive} ($60$) & 19 & 40 & 1 & 0 \\
- & \texttt{V-Guided} ($60$) & 57 & \textbf{0} & 3 & 0 \\
+ & \texttt{V-Guided} ($60$) & 57 & 0 & 3 & 0 \\
 \midrule
 \multirow{4}{*}{Tier B} & \texttt{C-Priv} ($40$) & 40 & 0 & 0 & 0 \\
  & \texttt{C-CV} ($60$) & 60 & 0 & 0 & 0 \\
  & \texttt{V-Naive} ($60$) & 0 & 40 & 0 & 20 \\
- & \texttt{V-Guided} ($60$) & 35 & 20 & 5 & \textbf{0} \\
+ & \texttt{V-Guided} ($60$) & 35 & 20 & 5 & 0 \\
 \bottomrule
-\end{tabular}
+\end{tabular}}
 \end{table}
 
-Tables~\ref{tab:tier_b} and~\ref{tab:m9} separate policy capabilities cleanly: \texttt{V-Naive} scores $0\%$ across all six Tier B conditions ($40$ hurdle collisions on the four $0.4$\,kg conditions plus $20$ timeouts at $0.8$--$1.0$\,kg where the uncompensated policy remains stranded near the pickup mat at $171$--$173$\,cm from the target pad). In contrast, \texttt{V-Guided} generalizes zero-shot to OOD beam offsets ($90\%$, $1$ \texttt{placement\_oob}), dynamic mid-flight prompt switching (\textbf{$100\%$}, $0$ failures), and severe RGB noise ($80\%$ at both $\sigma=0.02$ and $\sigma=0.05$, $2$ \texttt{placement\_oob} each), with zero timeouts or wrong-pad errors across all $120$ Tier A+B rollouts. On heavy OOD masses ($0.8$\,kg and $1.0$\,kg), however, \texttt{V-Guided} scores $0\%$ ($20$ hurdle collisions), whereas \texttt{C-Priv}/\texttt{C-CV} sustain $100\%$; Section~\ref{sec:discussion} quantifies the exact physical mechanisms behind this ceiling.
+\subsection{Stress tests and failure labels}
+Tier B increases mass or initial displacement, changes the target 2--4\,s after latching, or adds Gaussian pixel noise (Table~\ref{tab:tier_b}). C-Priv skips the two image tests. V-Guided completed nine offset trials, all ten switches and eight trials at each noise level. A 10/10 result has a 95\% Wilson lower limit of about 72\%. Retargeting appeared in training, so these trials test switching within a continuous episode.
 
-\subsection{Ablation Study (Table~\ref{tab:ablation}) and Sensitivity (Fig.~\ref{fig:f3})}
+Table~\ref{tab:m9} reports the evaluator's labels. The hurdle category also includes ground contact during transport. The placement category includes other post-release failures after the evaluator has checked for collisions, missed latches, wrong pads and early drops. For example, the failed 0.2\,kg blue V-Naive trial at seed 1005 ended just 0.948\,cm from the target horizontally. All three nominal guided failures also ended within 12\,cm. The CSV alone cannot identify which remaining final-state check failed.
+
+\subsection{Ablations and sensitivity}
 \begin{table*}[t]
 \centering
-\caption{\texorpdfstring{$\Phi_{\text{coop}}$}{Phi\_coop} Component Ablation and Inner-Loop \texttt{V-Naive+Int} Control Comparison (Tier A Subset: Seeds \texttt{1000..1004}, $n=30$; Tier B $0.8$\,kg: Seeds \texttt{2000..2009}, $n=10$).}
+\caption{Controller and guidance variants on the same 30 nominal cases (seeds 1000--1004) and ten 0.8\,kg cases (seeds 2000--2009). Hook time is per chunk.}
 \label{tab:ablation}
 \scriptsize
-\begin{tabular}{@{}lccccccc@{}}
+\resizebox{\linewidth}{!}{\begin{tabular}{@{}lccccccc@{}}
 \toprule
 Variant & Tier A SR ($n=30$) [95\% CI] & Sep.\ (cm) & Tilt ($^\circ$) & Droop M6 (cm) & Imb.\ (\%) & Tier B $0.8$\,kg ($n=10$) & Hook (ms) \\
 \midrule
 \texttt{V-Naive} & 33.3 [19.2, 51.2] & 0.22 $\pm$ 0.06 & 0.45 $\pm$ 0.38 & 15.80 $\pm$ 8.11 & 0.8 $\pm$ 0.7 & 0\% & 0.00 \\
-\texttt{V-Naive+Int} & 93.3 [78.7, 98.2] & 0.19 $\pm$ 0.02 & 0.24 $\pm$ 0.16 & \textbf{5.04 $\pm$ 0.56} & 0.4 $\pm$ 0.5 & \textbf{80\%} & 0.00 \\
-\textbf{Full $\Phi_{\text{coop}}$} & \textbf{96.7 [83.3, 99.4]} & \textbf{0.14 $\pm$ 0.02} & 0.25 $\pm$ 0.11 & 13.52 $\pm$ 4.40 & 0.4 $\pm$ 0.5 & 0\% & 5.24 \\
+\texttt{V-Naive+Int} & 93.3 [78.7, 98.2] & 0.19 $\pm$ 0.02 & 0.24 $\pm$ 0.16 & 5.04 $\pm$ 0.56 & 0.4 $\pm$ 0.5 & 80\% & 0.00 \\
+\textbf{Full $\Phi_{\text{coop}}$} & 96.7 [83.3, 99.4] & 0.14 $\pm$ 0.02 & 0.25 $\pm$ 0.11 & 13.52 $\pm$ 4.40 & 0.4 $\pm$ 0.5 & 0\% & 5.24 \\
 \quad w/o sag ($\lambda_z=0$) & 26.7 [14.2, 44.4] & 0.14 $\pm$ 0.04 & 0.32 $\pm$ 0.30 & 15.88 $\pm$ 8.09 & 0.7 $\pm$ 0.6 & 0\% & 5.25 \\
-\quad w/o separation ($\lambda_{\text{sep}}=0$) & 90.0 [74.4, 96.5] & 0.24 $\pm$ 0.05 & 0.34 $\pm$ 0.26 & 13.61 $\pm$ 4.49 & \textbf{0.3 $\pm$ 0.4} & 0\% & 4.79 \\
+\quad w/o separation ($\lambda_{\text{sep}}=0$) & 90.0 [74.4, 96.5] & 0.24 $\pm$ 0.05 & 0.34 $\pm$ 0.26 & 13.61 $\pm$ 4.49 & 0.3 $\pm$ 0.4 & 0\% & 4.79 \\
 \quad w/o level ($\lambda_{\text{lev}}=0$) & 96.7 [83.3, 99.4] & 0.14 $\pm$ 0.03 & 0.43 $\pm$ 0.27 & 13.51 $\pm$ 4.49 & 0.5 $\pm$ 0.5 & 0\% & 5.11 \\
 \quad w/o phase gating & 93.3 [78.7, 98.2] & 0.14 $\pm$ 0.03 & 0.26 $\pm$ 0.22 & 13.56 $\pm$ 4.43 & 0.4 $\pm$ 0.4 & 0\% & 5.38 \\
 \quad Fixed $\Delta z = 0.14$\,m & 66.7 [48.8, 80.8] & 0.15 $\pm$ 0.02 & 0.28 $\pm$ 0.14 & 13.78 $\pm$ 4.09 & 0.4 $\pm$ 0.5 & 0\% & 5.34 \\
 \bottomrule
-\end{tabular}
+\end{tabular}}
 \end{table*}
 
-Table~\ref{tab:ablation} isolates the causal contribution of each component:
-\begin{itemize}
-    \item \emph{Inner-Loop Integral vs.\ Inference-Time Guidance:} Enabling the $100$\,Hz integrator allows \texttt{V-Naive+Int} to reach $93.3\%$ Tier A SR ($5.04$\,cm droop, $0$ hurdle collisions) and $80\%$ at $0.8$\,kg ($2$ \texttt{placement\_oob}). However, single-agent integral loops cannot enforce multi-UAV relational geometry: \texttt{V-Naive+Int} suffers $+36\%$ higher separation error ($0.19$ vs.\ $0.14$\,cm) and slightly lower Tier A SR than Full $\Phi_{\text{coop}}$ ($96.7\%$).
-    \item \emph{Causal $\Phi_{\text{coop}}$ Terms:} Removing sag ($\lambda_z=0$) collapses SR from $96.7\%\to 26.7\%$ ($21$ hurdle collisions); replacing closed-loop $\Delta z$ with fixed $0.14$\,m drops SR to $66.7\%$ ($9$ hurdle collisions at $0.6$\,kg); removing separation increases separation error $+71\%$ ($0.14\to 0.24$\,cm) and lowers SR to $90.0\%$; removing leveling raises peak tilt $+72\%$ ($0.25^\circ\to 0.43^\circ$); disabling phase gating drops SR to $93.3\%$.
-\end{itemize}
+On the shared subset (Table~\ref{tab:ablation}), restoring the integrator yielded 28/30 successes versus 29/30 for guidance (exact two-sided McNemar $p=1.0$). The integral variant reduced M6 from 15.80 to 5.04\,cm. At 0.8\,kg it completed eight trials while every other tested learned variant failed all ten.
 
+Removing the lift term reduced nominal success to 8/30. A fixed 14\,cm correction reached 20/30. Removing spacing raised RMS separation error from 0.14 to 0.24\,cm. Removing leveling raised mean peak tilt from $0.25^\circ$ to $0.43^\circ$ without changing success. These terms affect formation quality even where the task threshold is forgiving.
+
+Figure~\ref{fig:f3} varies spacing weight and step size on ten blue 0.6\,kg cases per cell. All four cells at $\eta=0.03$ failed. At $\eta=0.08,0.15,0.25$, success ranged from 70\% to 100\%. Some settings beyond the sufficient step-size condition still succeeded. The grid reuses nominal scenarios and cannot establish performance on new tasks.
 \begin{figure}[t]
     \centering
     \includegraphics[width=\linewidth]{F3_sensitivity_heatmap.pdf}
-    \caption{Hyperparameter sensitivity on $0.6$\,kg blue ($n=10$ seeds/cell): $\eta=0.03$ fails completely ($0\%$ SR) due to insufficient ODE lift, while $\eta\in[0.08, 0.25]$ and $\lambda_{\text{sep}}\in[0.5,3.0]$ form a broad $80\%$--$100\%$ plateau.}
+    \caption{Sensitivity to spacing weight and correction step size at 0.6\,kg. Each cell summarizes the same ten blue-pad scenarios.}
     \label{fig:f3}
 \end{figure}
 
-Figure~\ref{fig:f3} sweeps $(\lambda_{\text{sep}}, \eta)$ at $m_b=0.6$\,kg ($160$ rollouts): $\eta=0.03$ yields too small a cumulative shift across $7$ active steps ($0\%$ SR), whereas $\eta\in\{0.08, 0.15, 0.25\}$ spans a wide high-success basin ($80\%$--$100\%$ SR), peaking at $100\%$ around $\eta=0.15$ and achieving minimum combined carry error ($18.9$\,cm) at $\eta=0.08$.
-
 \section{Discussion}
-\label{sec:discussion}
+\subsection{Why heavy loads remain difficult}
+V-Guided failed every 0.8 and 1.0\,kg trial. Equation~\eqref{eq:droop} predicts about 28 and 35\,cm of static droop. With a 10\,cm reserve, the extra lift required for clearance is approximately $[\delta_z-c]_+$, or 18 and 25\,cm. Seven clipped updates can contribute at most $7(0.045)=0.315$\,m per coordinate directly to one action sequence. Both required lifts fall below that ceiling. Comparing the ceiling with the full 35\,cm droop would therefore overstate what clipping explains.
 
-\subsection{Why \texttt{V-Guided} Fails at $0.8$--$1.0$\,kg: Transient Lag \& Clipping Ceiling}
-Analyzing Tables~\ref{tab:tier_b}--\ref{tab:ablation} exposes two distinct quantitative mechanisms behind \texttt{V-Guided}'s $0\%$ success on heavy OOD loads:
-\begin{enumerate}
-    \item \emph{Filter Transient \& Open-Loop Chunk Lag ($0.8$\,kg):} Because $\bar{F}_t$ applies an exponential low-pass filter ($\alpha=0.25$ at $10$\,Hz, time constant $\tau \approx 0.35$\,s) that starts ramping only \emph{after} cable tension builds, the first $10$-step open-loop carry chunk ($1.0$\,s horizon) remains under-lifted during approach to $x=0$. Consequently, at $0.8$\,kg \texttt{V-Guided} drags across the hurdle lip ($28.4$\,cm droop) yet still transports the beam to the pad vicinity ($24.5$\,cm mean placement error).
-    \item \emph{Hard Single-Chunk Step-Clipping Ceiling ($1.0$\,kg):} Guidance activates over exactly $7$ ODE steps ($t\in\{0.7, 0.6,\dots,0.1\}$) with per-step physical clipping $\Delta_{\max}=0.045$\,m. Therefore, $\Phi_{\text{coop}}$ imposes a hard cumulative vertical lift ceiling of $7 \times 0.045 = \mathbf{0.315}$\,m per chunk---strictly below the $1.0$\,kg steady-state PD droop $0.5 \times 9.81 / 14.0 = \mathbf{0.350}$\,m (rendering the estimator's $0.42$\,m clamp unreachable in a single chunk). Compounded by SmolVLA's $0.65$\,kg training boundary, $1.0$\,kg stalls directly at the hurdle ($39.9$\,cm droop, $95.2$\,cm placement error).
-\end{enumerate}
+The estimate starts growing only when the load develops. At 10\,Hz the filter time constant is about $-0.1/\ln(0.75)=0.35$\,s. A one-second action sequence may already be executing when the estimate catches up. The learned flow may also undo part of the correction, especially above the 0.60\,kg training limit. Contact dynamics can consume a small clearance margin. The saved heavy-load records do not separate these mechanisms. Logging the predicted height before and after every update and varying the execution horizon would test these explanations.
 
-\subsection{Controller-Shift Transparency \& Hybrid Synergy (\texttt{V-Guided+Int})}
-It is critical to interpret \texttt{V-Naive}'s $0\%$ collapse at $\ge 0.4$\,kg transparently: demonstrations were collected from integral-compensated \texttt{C-Priv}, whereas \texttt{V-Naive} and \texttt{V-Guided} were evaluated with the inner-loop integrator disabled. Thus \texttt{V-Naive}'s failure reflects an \emph{unmodeled inner-loop dynamics shift} rather than an intrinsic inability of VLAs to lift $\ge 0.4$\,kg when deployed over an integral autopilot (as confirmed by \texttt{V-Naive+Int} reaching $93.3\%$ Tier A and $80\%$ at $0.8$\,kg).
+\subsection{Which controller should we use?}
+C-CV is the practical choice for this fixed workspace. Color contrast, geometric calibration and stored coordinates simplify localization. The logged results do not show how often fallback coordinates were used. Gaussian noise does not test severe occlusion, changing illumination or camera motion. The learned policy also relies on a narrow vocabulary and demonstrations filtered for success.
 
-This comparison illuminates a clear division of labor: inner-loop integral control is structurally optimal for fast single-UAV vertical disturbance rejection ($100$\,Hz vs.\ $1$\,Hz chunk re-querying), whereas $\Phi_{\text{coop}}$ excels at enforcing \emph{cross-agent geometric constraints} (separation and leveling) and rescuing frozen PD autopilots purely at test time. When autopilot modification is permitted, a hybrid \texttt{V-Guided+Int} architecture---combining inner-loop vertical integration with $\Phi_{\text{coop}}$ separation and leveling ($\lambda_z=0$)---or shortening chunk execution to $n_{\text{exec}}=5$ ($0.5$\,s) should capture both $0.8$--$1.0$\,kg heavy-load resilience and $0.14$\,cm formation precision.
+The controller shift is central to interpreting the comparison. Guidance and V-Naive share the same PD tracker, so their comparison measures the effect of changing the sampler. Restoring the demonstration controller recovers much of the loss without altering the sampler. A combined guided and integral variant remains untested. It could overcompensate unless the correction accounts for the integral force.
 
-\subsection{Classical vs.\ VLA Trade-Offs, Latency, and Sim-to-Real Limits}
-When calibrated cameras, uncluttered backgrounds, and saturated fiducial markers are guaranteed, classical \texttt{C-CV} + $\mathrm{SE}(3)$ dominates in accuracy ($100\%$ Tier A+B SR), droop rejection ($4.7$\,cm vs.\ $13.6$\,cm), and speed ($0.05$\,ms vs.\ $384$\,ms). Yet \texttt{C-CV} depends on brittle HSV color rules and a hard-coded state machine, whereas \texttt{SmolVLA} + $\Phi_{\text{coop}}$ maps raw RGB pixels and natural language directly into adaptive trajectories ($100\%$ dynamic prompt switching) while guaranteeing multi-UAV geometric consistency for $+5.24$\,ms.
+\subsection{Timing and deployment}
+The CPU measurements average 0.02\,ms per C-Priv call and 0.05\,ms per C-CV call. On the L4, V-Naive and V-Guided averaged 385.13 and 383.75\,ms per chunk. Timing the guidance hook separately gave 5.24\,ms per chunk, about 1.37\% of inference time. The difference between the two end-to-end means cannot isolate this cost.
 
-Two key sim-to-real limitations remain: (i) our lock-step benchmark pauses MuJoCo during the $384$\,ms VLA chunk computation, masking $\sim 3.8$ steps of asynchronous delay at $10$\,Hz; real hardware deployment will require asynchronous inference such as Real-Time Chunking (RTC)~\cite{black2025rtc} or quantized action experts; and (ii) our MuJoCo model omits inter-rotor aerodynamic downwash, variable outdoor illumination, and noisy onboard cable-tension sensing.
+MuJoCo pauses during inference. Ten commands cover one simulated second, but the first command on a real vehicle could already be stale. A hardware study should test delayed observations, asynchronous replanning~\cite{black2025rtc} and noisy thrust estimates before drawing conclusions about real-time operation.
 
 \section{Conclusion}
+With PD tracking, adjusting predicted waypoints raised nominal success from 19/60 to 57/60. The lift correction accounted for most of this improvement. Restoring integral feedback achieved similar nominal performance on the paired subset and handled heavier loads better. For a calibrated workspace with access to the flight controller, the classical solution gave the most consistent results. Guidance offers another option when only the commanded trajectory can be changed.
 
-We presented MIKASA-VLA, a reproducible dual-quadrotor slung-beam benchmark and training-free physics-guided flow-matching sampler ($\Phi_{\text{coop}}$) evaluated rigorously against decoupled geometric $\mathrm{SE}(3)$ control under pinned \texttt{mujoco==3.17.0} physics. By aligning analytical energy gradients with LeRobot's exact backward clean-action estimator ($\hat{A}=x_t - t v_\theta$), enforcing workspace-invariant clipping, and coupling to a uniformly BIBO-bounded thrust-residual sag estimator, $\Phi_{\text{coop}}$ raises fine-tuned \texttt{SmolVLA} Tier A success from $31.7\%$ to $95.0\%$ ($+63.3$\,pp, $p<0.001$), eliminates all $40$ Tier A hurdle collisions at $+5.24$\,ms hook overhead, and delivers $80\%$--$100\%$ zero-shot robustness across OOD offsets, mid-flight language switching, and visual noise. Our corrected spectral contraction analysis ($L_\Phi=8.0$, margin $2.50$), loaded Routh--Hurwitz proof ($3.23\times$ margin at $1.0$\,kg), and failure diagnosis of the $0.315$\,m step-clipping ceiling establish a rigorous blueprint for future hybrid \texttt{V-Guided+Int} and real-time asynchronous aerial VLA systems.
-
-\section*{Group 3 Task Decomposition and Contribution Statement}
-
-\begin{table}[h!]
-\centering
-\caption{EL4033 Group 3 Task Decomposition and Contribution Statement.}
+\section*{Contribution statement}
+\noindent Table~\ref{tab:contrib} lists the team's assigned responsibilities for the report, code and experiments.
+\begin{table}[!ht]
+\caption{Group 3 work distribution}
 \label{tab:contrib}
-\setlength{\tabcolsep}{3.0pt}
-\scriptsize
-\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{1.65cm}>{\raggedright\arraybackslash}p{1.85cm}>{\raggedright\arraybackslash}X@{}}
+\footnotesize
+\renewcommand{\arraystretch}{1.2}
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{0.34\linewidth}>{\raggedright\arraybackslash}X@{}}
 \toprule
-Member / NIM & Primary Role & Code Modules, Experiments \& Report Sections \\
+Member and NIM & Sections and responsibilities\\
 \midrule
-Karol \newline \texttt{[NIM]} & DL Track Lead \& Sim Bootstrap & \texttt{coop\_transport.xml}, \texttt{coop\_env.py}, \texttt{dart\_collector.py}, \texttt{lerobot\_export.py}, Colab \texttt{SmolVLA} 20k training, \texttt{V-Naive} eval; Sec.\ II, IV-A, VI. \\
-\addlinespace[2pt]
-Bennaya \newline \texttt{[NIM]} & DL Guidance \& Eval Lead & \texttt{phi\_coop.py}, \texttt{smolvla\_policy.py}, \texttt{metrics.py}, \texttt{stats.py}, \texttt{suite.py}, ablations \& F3 sweep; Sec.\ IV-B, V-B/C, VI-C. \\
-\addlinespace[2pt]
-Yayat \newline \texttt{[NIM]} & Classical Physics \& Expert & Tendon/hurdle MJCF physics audit, \texttt{privileged\_expert.py}, 6-DoF beam/tendon/noise modeling; Sec.\ II-A/B, VII. \\
-\addlinespace[2pt]
-Gregorius Yoga Robianto \newline \texttt{13223010} & Classical Control \& Proofs & \texttt{se3\_controller.py} integral gains \& X-4 mixer, unloaded/loaded Routh--Hurwitz \& BIBO proofs, \texttt{C-Priv} eval; Sec.\ III-A, V-A, VII. \\
-\addlinespace[2pt]
-Dimas \newline \texttt{[NIM]} & Classical CV \& Packaging & \texttt{opencv\_policy.py}, \texttt{C-CV} Tier A/B sweeps, \texttt{viz/*} tables/plots, demo videos, \texttt{README.md}, GenAI log; Sec.\ I, III-B, VI-A/B, VIII. \\
+Gregorius Yoga Robianto\newline 13223010 & III, V. Geometric flight control, integral gains, C-Priv evaluation and vertical stability analysis.\\
+Dimas Anggiat\newline 13223039 & I--III, VI. OpenCV localization, noise tests, figures, report layout, documentation and video.\\
+Yayat Nurhidayat\newline 13223071 & II--III. MuJoCo scene, cable and hurdle physics, sensor model, expert planner and clearance checks.\\
+Bennaya Jonathan RP Siagian\newline 13223099 & IV--VII. Guidance, load estimation, evaluation scripts, paired statistics, ablations and sensitivity.\\
+Karol Yangqian Poetracahya\newline 13523093 & II, IV, VI. Simulation integration, DART and LeRobot pipeline, SmolVLA training and V-Naive trials.\\
 \bottomrule
 \end{tabularx}
 \end{table}
 
-\section*{Mandatory GenAI Usage Declaration}
-\balance
+\section*{GenAI declaration}
+Antigravity (Gemini) assisted with project design, code generation, debugging, simulation, control, data collection, model integration, evaluation, plots and report drafting. Claude assisted with checking derivations, recomputing statistics and revising the analysis. OpenAI Codex assisted with repository cleanup, code and data checks, mathematical interpretation, writing and IEEEtran formatting. The experimental results come from saved simulation records. Further details appear in \texttt{docs/genai\_log.md}.
 
-Per EL4033 Section~5.1(e), generative AI tools (\textbf{Antigravity / Gemini}) were used strictly as a coding, mathematical typesetting, and data-analysis assistant across repository scaffolding, Gymnasium wrapper boilerplate, LeRobot~v3 export scripts, Matplotlib/IEEEtran table formatting, Colab pipeline automation, and report editing support. All physical parameters ($0.80$\,kg X-4 inertia/TWR, unilateral tendons, $256\times 256$ oblique camera geometry), $\mathrm{SE}(3)$ + unloaded/loaded Routh--Hurwitz bounds, LeRobot backward flow-matching clean-estimate and Hessian spectral contraction derivations, chunk-safe dataset curation, $24$ automated pytest verification checks, $940$ closed-loop evaluation rollouts under pinned \texttt{mujoco==3.17.0}, and visual inspections of all plots, tables, and rollout videos were manually audited and verified by Group~3 members (full session-by-session log in \texttt{docs/genai\_log.md}).
-
-\begin{thebibliography}{20}\footnotesize
+\IEEEtriggeratref{14}
+\begin{thebibliography}{22}\footnotesize
 
 \bibitem{lee2010geometric}
 T.~Lee, M.~Leok, and N.~H. McClamroch, ``Geometric tracking control of a quadrotor UAV on SE(3),'' in \emph{Proc.\ IEEE Conf.\ Decision Control (CDC)}, 2010, pp.~5420--5425.
