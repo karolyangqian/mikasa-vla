@@ -14,9 +14,11 @@ This log supplements the declaration in the report. It records the scope of AI a
 | 10–11 Dec 2026 | Claude (Anthropic)   | Writing and testing the ROS 2, Gazebo and ArduPilot implementation, including adapting packages from an earlier drone project by one author's team                                                                       | `mikasa_ws` packages, launch files, configs, README and test flights                                 |
 | 20 Dec 2026    | OpenAI Codex         | Compared report drafts with the assignment, code, manifest and CSVs. Revised prose, equations, contribution layout, IEEEtran source, README, comments and this disclosure. Prepared presentation and oral-defense notes. | Report, repository documentation, module docstrings, notebook headings and team preparation          |
 | 21 Dec 2026    | Claude (Anthropic)   | Matching the Gazebo scene to the MuJoCo setup, 100 scored flights, comparison tables and charts                                                                                                                          | Gazebo repository and draft comparisons for PR #2                                                       |
-| 23 Dec 2026 | OpenAI Codex | Verified and fixed reset ordering, added a regression test, reran the offset condition for both classical methods, refreshed tables and reviewed submission materials. | MuJoCo environment, tests, Tier B CSV, report and README |
+| 23 Dec 2026 | OpenAI Codex | Verified and fixed reset ordering, added a regression test, reran the offset condition for both classical methods, refreshed tables and checked the pooled Gazebo statistics against the published per-mass summaries. | MuJoCo environment, tests, Tier B CSV, report and README |
 
 ## Evidence and limits
+
+- The Gazebo entries in Tables III and VI use [the companion flight summaries](https://github.com/ynht-edu/mikasa_classic_ws/blob/8ada9d9/docs/experiments.md). The pooled nominal estimates combine three groups of 20 using their reported means and sample standard deviations, including between-group variation. Individual Gazebo flight logs were unavailable for independent verification.
 
 - The numerical results come from the simulation and evaluation pipeline. The four submitted CSVs contain 920 rows including 80 reused baseline records. They replace the 40 invalid offset records at f305e2b with 20 corrected classical trials.
 - The local dataset manifest records 359 accepted episodes and 191 rejected attempts. The training mass sampling interval was 0.20–0.60 kg.
