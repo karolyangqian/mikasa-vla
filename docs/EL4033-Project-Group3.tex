@@ -17,7 +17,7 @@ YouTube: [URL pending].}}
 \maketitle
 
 \begin{abstract}
-Two quadrotors must lift a beam over a 25\,cm hurdle and deliver it to a pad named in an instruction. We trained SmolVLA on demonstrations from a classical controller with vertical integral feedback. We then disabled that feedback to test whether a waypoint policy could compensate for payload weight through its commands alone. In 60 paired MuJoCo trials, the unguided policy succeeded 19 times (31.7\%). Adjusting predicted height, separation and level during action generation raised this to 57 (95.0\%). A classical vision and control pipeline completed all 60 MuJoCo trials. A separate ArduPilot implementation in Gazebo completed 60 of 60 nominal flights and 40 of 40 stress flights. Restoring integral feedback under the unguided policy recovered 28 of 30 nominal trials, compared with 29 for guidance. At 0.8\,kg the integral variant completed eight of ten trials and guidance completed none. The choice of flight controller therefore explains much of the observed performance gap.
+Two quadrotors must lift a beam over a 25\,cm hurdle and deliver it to a pad named in an instruction. We trained SmolVLA on demonstrations from a classical controller with vertical integral feedback. We then disabled that feedback to test whether a waypoint policy could compensate for payload weight through its commands alone. In 60 paired MuJoCo trials, the unguided policy succeeded 19 times (31.7\%). Adjusting predicted height, separation and level during action generation raised this to 57 (95.0\%). A classical vision and control pipeline completed all 60 trials, and all 60 again when re-implemented with ArduPilot in Gazebo. Restoring integral feedback under the unguided policy recovered 28 of 30 nominal trials, compared with 29 for guidance. At 0.8\,kg the integral variant completed eight of ten trials and guidance completed none. The choice of flight controller therefore explains much of the observed performance gap.
 \end{abstract}
 \begin{IEEEkeywords}
 Cooperative aerial transport, geometric control, imitation learning, flow matching.
@@ -54,7 +54,7 @@ V-Guided & Also uses thrust and acceleration to adjust predicted positions.\\
 
 \section{Task and system model}
 \subsection{Workspace and success criteria}
-We simulated the transport task in MuJoCo~\cite{todorov2012mujoco} and implemented a second version in Gazebo~\cite{koenig2004gazebo} for the classical method (Section~\ref{sec:sitl}). Each quadrotor weighs 0.80\,kg. Their initial positions are $(-1.15,\mp0.45,0.85)$\,m. The pickup area is centered at $(-0.80,0)$\,m. A hurdle at $x=0$ measures 0.06\,m along the route, 2.70\,m across it and 0.25\,m high. The blue and red pads lie at $(0.85,-0.55)$ and $(0.85,0.55)$\,m. Each pad is a 0.40\,m square. Since the beam spans 0.90\,m, the target applies to its center (Fig.~\ref{fig:f1}).
+We simulated the transport task in MuJoCo~\cite{todorov2012mujoco} and rebuilt the same scene in Gazebo~\cite{koenig2004gazebo} for the classical method (Section~\ref{sec:sitl}). Each quadrotor weighs 0.80\,kg. Their initial positions are $(-1.15,\mp0.45,0.85)$\,m. The pickup area is centered at $(-0.80,0)$\,m. A hurdle at $x=0$ measures 0.06\,m along the route, 2.70\,m across it and 0.25\,m high. The blue and red pads lie at $(0.85,-0.55)$ and $(0.85,0.55)$\,m. Each pad is a 0.40\,m square. Since the beam spans 0.90\,m, the target applies to its center (Fig.~\ref{fig:f1}).
 
 The instruction selects a pad. Within the 25\,s episode, both hooks must engage, transport the beam and release it cleanly. A latch command above 0.70 engages a hook within 10\,cm of its eyelet. Release requires two consecutive commands below 0.30. A hurdle strike, prohibited ground contact during carrying or an inter-vehicle collision disqualifies the trial. After release the final center position $p_b$, height $z_b$ and tilt $\theta_b$ must satisfy
 \begin{equation}
@@ -265,7 +265,7 @@ Finding color masks costs work proportional to the number of pixels during initi
 
 \section{Experiments and results}
 \subsection{Paired evaluation}
-We evaluate all methods in MuJoCo 3.17.0. Tier A crosses three masses (0.2, 0.4 and 0.6\,kg), two pads and seeds 1000--1009. The beam starts at its nominal pose, so seeds change only sensing and sampling noise and the intervals understate scenario uncertainty. Tier B uses seeds 2000--2009 for each of six stress conditions. The offset condition covers only the classical methods, which we re-ran after correcting the reset. Pairing matches initial scenarios across methods. The neural sampler can still vary between runs.
+The paired comparisons use MuJoCo 3.17.0. Tier A crosses three masses (0.2, 0.4 and 0.6\,kg), two pads and seeds 1000--1009. The beam starts at its nominal pose, so seeds change only sensing and sampling noise and the intervals understate scenario uncertainty. Tier B uses seeds 2000--2009 for each of six stress conditions. The offset condition covers only the classical methods, which we re-ran after correcting the reset. Pairing matches initial scenarios across methods. The neural sampler can still vary between runs.
 
 The four CSV files contain 240 nominal, 200 stress, 320 ablation and 160 sensitivity records. The stress data replace 40 invalid offset records with 20 corrected classical trials. The ablations reuse 80 baseline records, leaving 840 distinct records across 920 rows. We compare methods within each experiment. We report Wilson intervals for success~\cite{wilson1927probable}, means and standard deviations for continuous results, and paired bootstrap intervals for differences. McNemar tests~\cite{mcnemar1947note} use the two counts of trials won by only one method. We use an exact binomial test below 25 discordant outcomes and a continuity-corrected chi-square test otherwise. Table~\ref{tab:tier_a} gives unadjusted pairwise results. For the seven comparisons against full guidance in the nominal ablation subset, we also computed exact two-sided McNemar tests from the paired CSV records and applied Holm's correction~\cite{holm1979} within this family.
 \begin{table*}[t]
@@ -299,33 +299,35 @@ Both classical methods completed all 60 scenarios (Table~\ref{tab:tier_a}). V-Na
 
 Grouping the 60 guided trials by mass gives mean M6 values of 8.25, 13.55 and 18.98\,cm at 0.2, 0.4 and 0.6\,kg, respectively. Equation~\eqref{eq:droop} predicts 7.01, 14.01 and 21.02\,cm. The largest discrepancy is about 2.04\,cm. M6 includes acceleration and changing commands throughout transport, whereas the derivation assumes steady flight.
 
-Figure~\ref{fig:f2} shows why M6 and clearance answer different questions. At 0.6\,kg the unguided beam bottom reached only 17.1\,cm. Guidance raised the command enough to reach 29.7\,cm and maintain at least 28.5\,cm near the hurdle, a 3.5\,cm margin. The drones still tracked below the raised command. Across Tier A, guided M6 was 13.59\,cm despite 95\% success.
+Figure~\ref{fig:f2} shows why M6 and clearance answer different questions. At 0.6\,kg the unguided beam bottom reached only 17.1\,cm. Guidance raised the command enough to reach 29.7\,cm and maintain at least 28.5\,cm near the hurdle, a 3.5\,cm margin. The drones still tracked below the raised command. C-CV overshoots to 49.0\,cm after pickup, then settles near 37\,cm. Across Tier A, guided M6 was 13.59\,cm despite 95\% success.
 \begin{figure}[t]
     \centering
-    \includegraphics[width=\linewidth]{F2_rollout_timeseries.pdf}
-    \caption{Blue target, 0.6\,kg, seed 1000. The height trace compares the beam bottom with the 25\,cm hurdle. M6 measures UAV tracking error relative to each command.}
+    % Original vector figure extracted from page 5 of the report at b5807ad.
+    % The archived MuJoCo VLA traces alone cannot regenerate the two classical curves.
+    \includegraphics[width=\linewidth]{F2_rollout_timeseries_PR2.pdf}
+    \caption{Blue target, 0.6\,kg, seed 1000. The height trace compares the beam bottom with the 25\,cm hurdle and includes the Gazebo flight of Section~\ref{sec:sitl}. The same seed produced different initial poses across simulators. M6 measures UAV tracking error relative to each command.}
     \label{fig:f2}
 \end{figure}
 \begin{table}[t]
 \centering
-\caption{Success rate and M6 (cm) for ten trials per stress condition and 60 nominal trials. The Gazebo column is a separate experiment (Section~\ref{sec:sitl}). All other columns use MuJoCo.}
+\caption{Stress tests with ten trials per cell. Entries give success rate and M6 in centimeters. The pooled reference uses 60 trials.}
 \label{tab:tier_b}
 \setlength{\tabcolsep}{3.5pt}
 \scriptsize
 \resizebox{\linewidth}{!}{\begin{tabular}{@{}lccccc@{}}
 \toprule
-Condition & \texttt{C-Priv} & \texttt{C-CV} & Gazebo C-CV & \texttt{V-Naive} & \texttt{V-Guided} \\
+Condition & \texttt{C-Priv} & \texttt{C-CV} & \texttt{C-CV}$^\S$ & \texttt{V-Naive} & \texttt{V-Guided} \\
 \midrule
 Tier A ref.\ (pooled) & 100\% / 4.7 & 100\% / 4.8 & 100\% / 7.45 & 32\% / 15.8 & 95\% / 13.6 \\
 \midrule
 OOD Mass $0.8$\,kg & 100\% / 6.4 & 100\% / 6.4 & 100\% / 9.2 & 0\% / 26.9 & 0\% / 28.4 \\
 OOD Mass $1.0$\,kg & 100\% / 7.2 & 100\% / 7.2 & 100\% / 10.0 & 0\% / 17.8 & 0\% / 39.9 \\
-OOD Offset $\pm 0.30$\,m / $\pm 25^\circ$ & 100\% / 4.6 & 100\% / 4.6 & 100\% / 7.4 & N/T & N/T \\
+OOD Offset $\pm 0.30$\,m / $\pm 25^\circ$ & 100\% / 4.6 & 100\% / 4.6 & 100\% / 7.4 & N/T$^\ddagger$ & N/T$^\ddagger$ \\
 Mid-Flight Pad Switch & 100\% / 4.8 & 100\% / 4.8 & 100\% / 7.8 & 0\% / 13.5 & 100\% / 13.6 \\
 Cam Noise L1 ($\sigma=0.02$) & N/A$^\dagger$ & 100\% / 4.6 & N/T & 0\% / 13.8 & 80\% / 13.7 \\
 Cam Noise L2 ($\sigma=0.05$) & N/A$^\dagger$ & 100\% / 4.6 & N/T & 0\% / 13.4 & 80\% / 13.5 \\
 \bottomrule
-\multicolumn{6}{@{}l@{}}{\scriptsize $^\dagger$C-Priv bypasses RGB. N/T indicates an untested condition.}
+\multicolumn{6}{@{}l@{}}{\tiny $^\dagger$\texttt{C-Priv} reads ground-truth state directly and is invariant to RGB pixel noise. $^\ddagger$Not tested with the corrected reset. $^\S$ArduPilot in Gazebo (Section~\ref{sec:sitl}).}
 \end{tabular}}
 \end{table}
 \begin{table}[t]
@@ -395,11 +397,9 @@ Figure~\ref{fig:f3} varies spacing weight and step size on ten blue 0.6\,kg case
 \end{figure}
 
 \subsection{Classical method on ArduPilot}\label{sec:sitl}
-We also implemented the classical pipeline in ROS\,2~\cite{macenski2022ros2} with two ArduCopter software-in-the-loop vehicles~\cite{ardupilot} in Gazebo. The planner sends position targets through MAVROS at 20\,Hz and slows the shared trajectory when formation error grows. It locks the detected eyelet and pad positions before descent without falling back to nominal coordinates.
+To test the classical method outside our own controller, we re-implemented it as ROS\,2 nodes~\cite{macenski2022ros2} and flew it on two simulated ArduCopter vehicles~\cite{ardupilot} in Gazebo. The scene geometry, vehicle mass and nominal planner heights follow Section II. The planner sends position targets at 20\,Hz through MAVROS, and ArduPilot replaces the geometric tracker. Color detection has no fallback coordinates, and the shared path slows when formation error grows. Unlike the fixed initial pose in the original MuJoCo trials, Gazebo applied nominal beam offsets of up to 0.20\,m and $15^\circ$.
 
-The \href{https://github.com/ynht-edu/mikasa_classic_ws/blob/8ada9d9/docs/experiments.md}{companion flight summaries} report 60 successful nominal flights with a mean placement error of 1.25\,cm (Table~\ref{tab:sitl}). Mean M6 was 7.45\,cm in Gazebo and 4.75\,cm in MuJoCo for C-CV. The flight summaries attribute much of the Gazebo droop to lag during lift. All 40 stress flights succeeded (Table~\ref{tab:tier_b}). Three of ten target switches occurred during lift. The Gazebo tests omitted camera noise.
-
-Gazebo applied the sampled initial beam offsets, whereas the nominal MuJoCo trials started at a fixed pose. Gazebo also limits tether length rigidly at 0.45\,m and requires both drones to land. These differences and the adaptive trajectory timing prevent us from attributing the M6 difference to the autopilot alone.
+Table~\ref{tab:sitl} summarizes 60 nominal flights from the \href{https://github.com/ynht-edu/mikasa_classic_ws/blob/8ada9d9/docs/experiments.md}{companion repository}, all successful. Mean M6 was 7.45\,cm, compared with 4.75\,cm for C-CV in MuJoCo. The flight summaries attribute much of this error to lag behind the rising target during pickup. All 40 stress flights in Table~\ref{tab:tier_b} also succeeded, with the camera-noise conditions left untested. In three pad-switch flights the instruction changed while the beam was still being lifted. The Gazebo tether stops rigidly at 0.45\,m instead of stretching, and the mission requires both vehicles to land. The two C-CV versions therefore agree in task outcome, but their metrics should not be read as a controller ranking.
 \begin{table}[t]
 \centering
 \caption{Classical method on ArduPilot in Gazebo, 20 flights per mass. Entries show mean $\pm$ standard deviation. Pooled estimates use the rounded summaries for each mass.}
