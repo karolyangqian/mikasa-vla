@@ -33,7 +33,7 @@ Geometric control relates desired acceleration to the attitude and thrust of a q
 
 Recent multi-agent reinforcement learning work studies decentralized aerial manipulation~\cite{zeng2025marl} and safe transport using control barrier functions~\cite{choi2026safe}. Here we learn from successful demonstrations. The policy receives the target through language, although the task vocabulary covers just two destinations.
 
-SmolVLA~\cite{shukor2025smolvla,marafioti2025smolvlm} and $\pi_0$~\cite{black2024pi0} generate sequences of actions. Executing several actions between observations reduces inference frequency but delays reactions, motivating real-time chunking methods~\cite{black2025rtc}. We use flow matching~\cite{lipman2023flow} and adapt guidance ideas from generative flows, trajectory planning and image generation~\cite{feng2025guidance,janner2022diffuser,dhariwal2021diffusion}. Our correction acts on positions expressed in meters. Table~\ref{tab:sota} compares designs qualitatively. Only the methods implemented in our simulator share a numerical benchmark.
+SmolVLA~\cite{shukor2025smolvla} and $\pi_0$~\cite{black2024pi0} generate sequences of actions. Executing several actions between observations reduces inference frequency but delays reactions, motivating real-time chunking methods~\cite{black2025rtc}. We use flow matching~\cite{lipman2023flow} and adapt guidance ideas from generative flows, trajectory planning and image generation~\cite{feng2025guidance,janner2022diffuser,dhariwal2021diffusion}. Our correction acts on positions expressed in meters. Table~\ref{tab:sota} compares designs qualitatively. Only the methods implemented in our simulator share a numerical benchmark.
 
 \begin{table}[t]
 \caption{Where each approach handles coordination}
@@ -56,7 +56,7 @@ V-Guided & Also uses thrust and acceleration to adjust predicted positions.\\
 \subsection{Workspace and success criteria}
 We simulated the transport task in MuJoCo~\cite{todorov2012mujoco} and rebuilt the same scene in Gazebo~\cite{koenig2004gazebo} for the classical method (Section~\ref{sec:sitl}). Each quadrotor weighs 0.80\,kg. Their initial positions are $(-1.15,\mp0.45,0.85)$\,m. The pickup area is centered at $(-0.80,0)$\,m. A hurdle at $x=0$ measures 0.06\,m along the route, 2.70\,m across it and 0.25\,m high. The blue and red pads lie at $(0.85,-0.55)$ and $(0.85,0.55)$\,m. Each pad is a 0.40\,m square. Since the beam spans 0.90\,m, the target applies to its center (Fig.~\ref{fig:f1}).
 
-The instruction selects a pad. Within the 25\,s episode, both hooks must engage, transport the beam and release it cleanly. A latch command above 0.70 engages a hook within 10\,cm of its eyelet. Release requires two consecutive commands below 0.30. A hurdle strike, prohibited ground contact during carrying or an inter-vehicle collision disqualifies the trial. After release the final center position $p_b$, height $z_b$ and tilt $\theta_b$ must satisfy
+The instruction selects a pad. In MuJoCo, both hooks must engage, transport the beam and release it cleanly within the 25\,s episode. A latch command above 0.70 engages a hook within 10\,cm of its eyelet. Release requires two consecutive commands below 0.30. A hurdle strike, prohibited ground contact during carrying or an inter-vehicle collision disqualifies the trial. After release the final center position $p_b$, height $z_b$ and tilt $\theta_b$ must satisfy
 \begin{equation}
 \|p_{b,xy}-p_{\rm pad,xy}\|_2<0.12\,{\rm m},\quad
 z_b<0.12\,{\rm m},\quad |\theta_b|<10^\circ .
@@ -70,7 +70,7 @@ The height test is a proxy for resting on the pad. It does not measure residual 
 \end{figure}
 
 \subsection{Forces and cables}
-Let $R_i$ rotate body coordinates into world coordinates, $e_3$ point upward, $f_i$ denote total rotor thrust and $F_{c,i}$ the cable force on vehicle $i$. With gravitational acceleration $g=9.81$\,m/s$^2$ and beam contact force $F_{\rm ext}$, translation obeys
+For drone $i\in\{1,2\}$, let $m_i$ and $v_i$ denote its mass and world-frame velocity, with $m_b$ and $v_b$ denoting the corresponding beam quantities. Let $R_i$ rotate body coordinates into world coordinates, $e_3$ point upward, $f_i$ denote total rotor thrust and $F_{c,i}$ the cable force on vehicle $i$. With gravitational acceleration $g=9.81$\,m/s$^2$ and beam contact force $F_{\rm ext}$, translation obeys
 \begin{equation}
 \begin{aligned}
 m_i\dot v_i &= R_i e_3 f_i-m_i g e_3+F_{c,i},\\
@@ -105,7 +105,7 @@ M7 is time to release, M8 measures computation per decision and M9 assigns a sin
 
 \section{Classical planning and control}
 \subsection{Scene estimation and shared path}
-C-Priv reads the simulator's scene coordinates. C-CV instead uses OpenCV~\cite{bradski2000opencv} on the upper oblique image. It filters the image, thresholds hue, saturation and value, and locates the centroids of the eyelet and pad masks. For pixel $(u,v)$, camera intrinsics $K$ and camera-to-world rotation $R_{cw}$, define $d=R_{cw}K^{-1}[u,v,1]^\top$. A known object plane at height $z_p$ gives the world point
+C-Priv reads the simulator's scene coordinates. C-CV instead uses OpenCV~\cite{bradski2000opencv} on the upper oblique image. It filters the image, thresholds hue, saturation and value, and locates the centroids of the eyelet and pad masks. For pixel $(u,v)$, intrinsics matrix $K$ and camera-to-world rotation $R_{cw}$, the world-frame ray direction is $d=R_{cw}K^{-1}[u,v,1]^\top$. Let $p_{\rm cam}$ be the world-frame camera center, with vertical component $p_{{\rm cam},z}$, and let $d_z$ be the vertical component of $d$. Intersecting the ray with the object plane at height $z_p$ gives
 \begin{equation}
 p_w=p_{\rm cam}+\frac{z_p-p_{{\rm cam},z}}{d_z}d .
 \end{equation}
@@ -118,10 +118,10 @@ Each drone has a geometric tracker based on Lee et al.~\cite{lee2010geometric}. 
 \begin{equation}
 \begin{aligned}
 F_d&=-K_pe_p-K_ve_v+mge_3+F_{I,z}e_3,\\
-F_{I,z}^{+}&=\operatorname{clip}(F_{I,z}-k_I e_{p,z}\Delta t,-2,10)\ {\rm N}.
+F_{I,z}^{+}&=\operatorname{clip}(F_{I,z}-k_I e_{p,z}\Delta t_{\rm ctrl},-2,10)\ {\rm N}.
 \end{aligned}
 \end{equation}
-The diagonal gains are $K_p=(12,12,14)$\,N/m and $K_v=(6.8,6.8,7.2)$\,N\,s/m. With $k_I=24$\,N/(m\,s) and $\Delta t=0.01$\,s, flying below the command increases upward force. The integrator decays by a factor $1-5\Delta t$ per step after release. C-Priv, C-CV and V-Naive+Int use it. V-Naive and V-Guided set the integral contribution to zero.
+The diagonal gains are $K_p=(12,12,14)$\,N/m and $K_v=(6.8,6.8,7.2)$\,N\,s/m. With $k_I=24$\,N/(m\,s) and controller period $\Delta t_{\rm ctrl}=0.01$\,s, flying below the command increases upward force. The integrator decays by a factor $1-5\Delta t_{\rm ctrl}$ per step after release. C-Priv, C-CV and V-Naive+Int use it. V-Naive and V-Guided set the integral contribution to zero.
 
 We bound the vertical force from below at 1.5\,N and limit desired tilt to $32^\circ$. The thrust axis follows the desired force direction. Projecting the force onto the current body vertical gives collective thrust, clipped to $[0.5,24]$\,N. Attitude and rate feedback use gains $(1.6,1.6,0.45)$ and $(0.24,0.24,0.10)$ with gyroscopic compensation. An X-4 mixer allocates thrust and torque to four rotors using a projected arm of $0.15/\sqrt{2}$\,m and yaw coefficient 0.016\,m. Each rotor supplies up to 6\,N. At the maximum 1.0\,kg payload, total available thrust divided by combined weight is $48/(2.6g)=1.88$.
 
@@ -132,7 +132,7 @@ We collected perturbed C-Priv demonstrations using a DART-inspired procedure~\ci
 
 Of 550 attempts, 191 were rejected. The remaining 359 episodes contain 51,259 frames at 10\,Hz, with 171 blue and 188 red targets. We included 50 post-latch retargeting segments with a constant instruction within each segment. This avoids training on a 50-step sequence with contradictory targets. We sorted the episodes by seed and periodically reserved 18 for validation, leaving 341 for training. Accepted seeds range from 0 to 548 and do not overlap with the evaluation seeds. We report the 20,000-step checkpoint. No separate validation loss was recorded.
 
-We fine-tuned SmolVLA (450 million parameters) from the \texttt{lerobot/smolvla\_base} checkpoint with LeRobot v0.7.0~\cite{cadene2024lerobot} on a 24\,GB NVIDIA L4. We froze the SigLIP visual encoder and the 16 retained SmolVLM2 layers. We trained the state and action projections and the action expert, which uses 0.75 times the backbone width and combines self-attention with cross-attention. The two images were padded and resized to $512\times512$, with one empty camera slot. Prompts used up to 48 tokens. State and action vectors were standardized and padded to 32 entries.
+We fine-tuned SmolVLA (450 million parameters) from the \texttt{lerobot/smolvla\_base} checkpoint with LeRobot v0.7.0~\cite{cadene2024lerobot} on a 24\,GB NVIDIA L4. We froze the SigLIP visual encoder and the 16 retained layers of the SmolVLM2 backbone~\cite{shukor2025smolvla,marafioti2025smolvlm}. We trained the state and action projections and the action expert, which uses 0.75 times the backbone width and combines self-attention with cross-attention. The two images were padded and resized to $512\times512$, with one empty camera slot. Prompts used up to 48 tokens. State and action vectors were standardized and padded to 32 entries.
 
 We used BF16, batches of 32, and AdamW with peak learning rate $10^{-4}$, $\beta=(0.9,0.95)$, weight decay $10^{-10}$ and gradient clipping at 10. After 1,000 warmup steps, the learning rate followed a cosine schedule toward $2.5\times10^{-6}$ at 30,000 steps. Training ended before that schedule finished.
 
@@ -141,7 +141,7 @@ For observations $o$, normalized expert actions $A$ and Gaussian noise $\epsilon
 \begin{equation}
 \mathcal L=\mathbb E\|v_\theta(x_t,o,t)-(\epsilon-A)\|_2^2 .
 \end{equation}
-At inference, ten explicit Euler steps run from noise at $t=1$ toward actions at $t=0$, with $x_{t+\Delta t}=x_t+\Delta t\,v_\theta$ and $\Delta t=-0.1$. We predict 50 actions and execute the first ten before replanning. For guidance we estimate the clean sequence before sampling finishes:
+At inference, ten explicit Euler steps run from noise at $t=1$ toward actions at $t=0$, with $x_{t+\Delta t_{\rm flow}}=x_t+\Delta t_{\rm flow}\,v_\theta$ and dimensionless step $\Delta t_{\rm flow}=-0.1$. We predict 50 actions and execute the first ten before replanning. For guidance we estimate the clean sequence before sampling finishes:
 \begin{equation}
 \hat A=x_t-t\,v_\theta(x_t,o,t).
 \end{equation}
@@ -172,7 +172,7 @@ The penalty for a sequence of $H=50$ actions is
 \end{equation}
 We use weights $(\lambda_z,\lambda_s,\lambda_l)=(6,2,2)$. The flag $\gamma$ enables lift and leveling while both hooks are engaged. The mask $m_k$ disables lift when the reference falls by more than 3.5\,cm over five steps or lies below 0.62\,m. Otherwise the correction could oppose landing. The first ten weights $w_k$ equal one, followed by $0.97^{k-9}$.
 
-Suppress the waypoint index and write $u=p_1-p_2$ and $r=\sqrt{u^\top u+\varepsilon^2}$. Since $\nabla_{p_1}r=u/r$ and each height contributes half the mean, the gradient for the first drone is
+Let $\Phi_k$ be the $k$th contribution to $\Phi$, including the factor $1/2$. Suppress the waypoint index on the right-hand side and write $u=p_1-p_2$ and $r=\sqrt{u^\top u+\varepsilon^2}$. Since $\nabla_{p_1}r=u/r$ and each height contributes half the mean, the gradient for the first drone is
 \begin{equation}
 \nabla_{p_1}\Phi_k=w\left[-\tfrac12\lambda_z\gamma m h e_3+
 \lambda_s s\,u/r+\lambda_l\gamma q e_3\right].
@@ -180,7 +180,7 @@ Suppress the waypoint index and write $u=p_1-p_2$ and $r=\sqrt{u^\top u+\varepsi
 \end{equation}
 The second drone receives the same lift term and opposite spacing and leveling terms. This lets the sampler raise both commands together while correcting relative motion separately.
 
-At each of seven active steps we clip $-\eta\nabla\Phi$ coordinate by coordinate to $\pm0.045$\,m with $\eta=0.10$. Let $d$ denote the clipped correction and $\sigma$ the six position standard deviations. The hook adds $(d/\sigma)/\Delta t$ to the predicted flow velocity. Multiplication by the negative Euler step cancels the division by $\Delta t$, giving $x^+=x+\Delta t\,v_\theta+d/\sigma$ on the position coordinates. The latch commands receive no direct correction.
+At each of seven active steps we clip $-\eta\nabla\Phi$ coordinate by coordinate to $\pm0.045$\,m with $\eta=0.10$. Let $d$ denote the clipped correction and $\sigma$ the six position standard deviations. The hook adds $(d/\sigma)/\Delta t_{\rm flow}$ to the predicted flow velocity. The Euler step cancels the division, giving $x_{t+\Delta t_{\rm flow}}=x_t+\Delta t_{\rm flow}\,v_\theta+d/\sigma$ on the position coordinates. The latch commands receive no direct correction.
 
 \section{Analysis}
 \subsection{Why PD tracking settles below the command}
@@ -204,7 +204,7 @@ For positive gains, $V$ grows without bound with the state norm. Wherever $\dot 
 \subsection{How much tracking error can the beam tolerate?}
 For a level beam under vertical cables, the belly offset, cable, eyelet and beam radius place the beam bottom $0.025+0.450+0.025+0.028=0.528$\,m below the UAV center before stretch. At 0.6\,kg the estimated static stretch is $2.943/700=0.0042$\,m.
 
-The unguided trace in Fig.~\ref{fig:f2} peaks at a mean commanded height of 0.885\,m. Using that peak gives an optimistic clearance reserve $c\simeq0.885-0.532-0.250=0.103$\,m before droop. Equating the shortfall in \eqref{eq:droop} to this reserve gives a crossover estimate
+The \href{https://github.com/karolyangqian/mikasa-vla/blob/9f6d1553acd9c4fb8f25e3aba37b898cebfa3406/results/traces/V-Naive_A_m0.6_blue_s1000.csv}{archived unguided command log} peaks at a mean commanded height of 0.885\,m. Using that peak gives an optimistic clearance reserve $c\simeq0.885-0.532-0.250=0.103$\,m before droop. Equating the shortfall in \eqref{eq:droop} to this reserve gives a crossover estimate
 \begin{equation}
 m_b^*=\frac{2k_pc}{g}\simeq0.29\,{\rm kg}.
 \end{equation}
@@ -302,10 +302,10 @@ Grouping the 60 guided trials by mass gives mean M6 values of 8.25, 13.55 and 18
 Figure~\ref{fig:f2} shows why M6 and clearance answer different questions. At 0.6\,kg the unguided beam bottom reached only 17.1\,cm. Guidance raised the command enough to reach 29.7\,cm and maintain at least 28.5\,cm near the hurdle, a 3.5\,cm margin. The drones still tracked below the raised command. C-CV overshoots to 49.0\,cm after pickup, then settles near 37\,cm. Across Tier A, guided M6 was 13.59\,cm despite 95\% success.
 \begin{figure}[t]
     \centering
-    % Original vector figure extracted from page 5 of the report at b5807ad.
+    % Original vector figure from b5807ad, with the tracking-shortfall axis relabeled.
     % The archived MuJoCo VLA traces alone cannot regenerate the two classical curves.
     \includegraphics[width=\linewidth]{F2_rollout_timeseries_PR2.pdf}
-    \caption{Blue target, 0.6\,kg, seed 1000. The height trace compares the beam bottom with the 25\,cm hurdle and includes the Gazebo flight of Section~\ref{sec:sitl}. The same seed produced different initial poses across simulators. M6 measures UAV tracking error relative to each command.}
+    \caption{Blue target, 0.6\,kg, seed 1000. The height trace compares the beam bottom with the 25\,cm hurdle and includes the Gazebo flight of Section~\ref{sec:sitl}. The same seed produced different initial poses across simulators. The shortfall panel shows the per-sample values whose carry-phase RMS gives M6.}
     \label{fig:f2}
 \end{figure}
 \begin{table}[t]
@@ -386,7 +386,7 @@ Full guidance beat the variant without lift in 21 paired cases and lost none (Ho
 
 Removing the lift term reduced nominal success to 8/30. A fixed 14\,cm correction reached 20/30. Removing spacing raised RMS separation error from 0.14 to 0.24\,cm. Removing leveling raised mean peak tilt from $0.25^\circ$ to $0.43^\circ$ without changing success. These terms affect formation quality even where the task threshold is forgiving.
 
-Equation~\eqref{eq:lift} predicts 10.16\,cm of command lift at $\eta=0.03$, just below the estimated 10.7\,cm requirement. At $\eta=0.08$ it predicts 17.84\,cm. Across four spacing weights these settings achieved 0/40 and 35/40 successes respectively, using the same ten scenarios at each weight. The two learned traces in Fig.~\ref{fig:f2} differ by 17.0\,cm in peak mean command height (1.055 versus 0.885\,m). The peaks occur at different times, so this comparison cannot isolate the network's contribution.
+Equation~\eqref{eq:lift} predicts 10.16\,cm of command lift at $\eta=0.03$, just below the estimated 10.7\,cm requirement. At $\eta=0.08$ it predicts 17.84\,cm. Across four spacing weights these settings achieved 0/40 and 35/40 successes respectively, using the same ten scenarios at each weight. The \href{https://github.com/karolyangqian/mikasa-vla/tree/9f6d1553acd9c4fb8f25e3aba37b898cebfa3406/results/traces}{archived learned-policy command logs} differ by 17.0\,cm in peak mean command height (1.055 versus 0.885\,m). The peaks occur at different times, so this comparison cannot isolate the network's contribution.
 
 Figure~\ref{fig:f3} varies spacing weight and step size on ten blue 0.6\,kg cases per cell. All four cells at $\eta=0.03$ failed. At $\eta=0.08,0.15,0.25$, success ranged from 70\% to 100\%. Some settings beyond the sufficient step-size condition still succeeded. The grid reuses nominal scenarios and cannot establish performance on new tasks.
 \begin{figure}[t]
@@ -399,7 +399,9 @@ Figure~\ref{fig:f3} varies spacing weight and step size on ten blue 0.6\,kg case
 \subsection{Classical method on ArduPilot}\label{sec:sitl}
 To test the classical method outside our own controller, we re-implemented it as ROS\,2 nodes~\cite{macenski2022ros2} and flew it on two simulated ArduCopter vehicles~\cite{ardupilot} in Gazebo. The scene geometry, vehicle mass and nominal planner heights follow Section II. The planner sends position targets at 20\,Hz through MAVROS, and ArduPilot replaces the geometric tracker. Color detection has no fallback coordinates, and the shared path slows when formation error grows. Unlike the fixed initial pose in the original MuJoCo trials, Gazebo applied nominal beam offsets of up to 0.20\,m and $15^\circ$.
 
-Table~\ref{tab:sitl} summarizes 60 nominal flights from the \href{https://github.com/ynht-edu/mikasa_classic_ws/blob/8ada9d9/docs/experiments.md}{companion repository}, all successful. Mean M6 was 7.45\,cm, compared with 4.75\,cm for C-CV in MuJoCo. The flight summaries attribute much of this error to lag behind the rising target during pickup. All 40 stress flights in Table~\ref{tab:tier_b} also succeeded, with the camera-noise conditions left untested. In three pad-switch flights the instruction changed while the beam was still being lifted. The Gazebo tether stops rigidly at 0.45\,m instead of stretching, and the mission requires both vehicles to land. The two C-CV versions therefore agree in task outcome, but their metrics should not be read as a controller ranking.
+Table~\ref{tab:sitl} summarizes 60 nominal flights from the \href{https://github.com/ynht-edu/mikasa_classic_ws/blob/8ada9d9/docs/experiments.md}{companion repository}, all successful. Mean M6 was 7.45\,cm, compared with 4.75\,cm for C-CV in MuJoCo. The flight summaries attribute much of this error to lag behind the rising target during pickup. All 40 stress flights in Table~\ref{tab:tier_b} also succeeded, with the camera-noise conditions left untested. In three pad-switch flights the instruction changed while the beam was still being lifted. The Gazebo tether stops rigidly at 0.45\,m instead of stretching. The Gazebo judge requires a clean release after dual latch, a clear crossing without prohibited contact or collisions, and the same placement, height and tilt limits as MuJoCo. It checks those limits 0.5\,s after release and again after both drones land. The 25\,s limit runs from hover to the settled check.
+
+For Gazebo M5, the evaluator uses the magnitudes of the simulated tether forces and applies the same $0.20m_bg$ threshold. M6 uses (4) with logged position setpoints and measured heights at each dual-latched sample. The metric script defines M7 from hover to release, while the flight summaries describe the reported times as hover to settling, about 0.5\,s later. The two C-CV versions agree in task outcome, but their metrics should not be read as a controller ranking.
 \begin{table}[t]
 \centering
 \caption{Classical method on ArduPilot in Gazebo, 20 flights per mass. Entries show mean $\pm$ standard deviation. Pooled estimates use the rounded summaries for each mass.}
@@ -476,7 +478,7 @@ T.~Lee, M.~Leok, and N.~H. McClamroch, ``Geometric tracking control of a quadrot
 T.~Lee, K.~Sreenath, and V.~Kumar, ``Geometric control of cooperating multiple quadrotor UAVs with a suspended payload,'' in \emph{Proc.\ IEEE Conf.\ Decision Control (CDC)}, 2013, pp.~5510--5515.
 
 \bibitem{sreenath2013trajectory}
-K.~Sreenath and V.~Kumar, ``Dynamics, control and planning for cooperative manipulation of payloads suspended by cables from multiple quadrotors,'' in \emph{Proc.\ Robotics: Science and Systems (RSS)}, 2013.
+K.~Sreenath and V.~Kumar, ``Dynamics, control and planning for cooperative manipulation of payloads suspended by cables from multiple quadrotor robots,'' in \emph{Proc.\ Robotics: Science and Systems (RSS)}, 2013.
 
 \bibitem{goodarzi2014geometric}
 F.~A. Goodarzi, D.~Lee, and T.~Lee, ``Geometric stabilization of a quadrotor UAV with a payload connected by flexible cable,'' in \emph{Proc.\ American Control Conf.\ (ACC)}, 2014, pp.~4925--4930.
@@ -488,10 +490,10 @@ G.~Li and G.~Loianno, ``Nonlinear model predictive control for cooperative trans
 S.~Sun, X.~Wang, D.~Sanalitro, A.~Franchi, M.~Tognon, and J.~Alonso-Mora, ``Agile and cooperative aerial manipulation of a cable-suspended load,'' \emph{Science Robotics}, vol.~10, no.~107, eadu8015, 2025.
 
 \bibitem{zeng2025marl}
-J.~Zeng, A.~M. Gimenez, E.~Vinitsky, J.~Alonso-Mora, and S.~Sun, ``Decentralized aerial manipulation of a cable-suspended load using multi-agent reinforcement learning,'' in \emph{Proc.\ Conf.\ Robot Learning (CoRL)}, 2025.
+J.~Zeng, A.~M. Gimenez, E.~Vinitsky, J.~Alonso-Mora, and S.~Sun, ``Decentralized aerial manipulation of a cable-suspended load using multi-agent reinforcement learning,'' in \emph{Proc.\ Conf.\ Robot Learning (CoRL)}, PMLR, vol.~305, 2025, pp.~3850--3868.
 
 \bibitem{choi2026safe}
-J.~Choi, O.~So, S.-Y. Zhang, C.~Taylor, and C.~Fan, ``Safe and scalable multi-drone payload transport via CBF-based reinforcement learning with zero-shot sim-to-real transfer,'' \emph{IEEE Robot.\ Autom.\ Lett.\ (RA-L)}, 2026.
+J.~Choi, O.~So, S.~Zhang, C.~Taylor, and C.~Fan, ``Safe and scalable multi-drone payload transport via CBF-based reinforcement learning with zero-shot sim-to-real transfer,'' \emph{IEEE Robot.\ Autom.\ Lett.\ (RA-L)}, vol.~11, no.~9, pp.~10831--10838, 2026.
 
 \bibitem{shukor2025smolvla}
 M.~Shukor \emph{et~al.}, ``SmolVLA: A vision-language-action model for affordable and efficient robotics,'' \emph{arXiv preprint arXiv:2506.01844}, 2025.
@@ -503,31 +505,31 @@ A.~Marafioti \emph{et~al.}, ``SmolVLM: Redefining small and efficient multimodal
 K.~Black \emph{et~al.}, ``$\pi_0$: A vision-language-action flow model for general robot control,'' \emph{arXiv preprint arXiv:2410.24164}, 2024.
 
 \bibitem{black2025rtc}
-K.~Black, M.~Y. Galliker, and S.~Levine, ``Real-time execution of action chunking flow policies,'' in \emph{Adv.\ Neural Inf.\ Process.\ Syst.\ (NeurIPS)}, 2025.
+K.~Black, M.~Galliker, and S.~Levine, ``Real-time execution of action chunking flow policies,'' in \emph{Adv.\ Neural Inf.\ Process.\ Syst.\ (NeurIPS)}, vol.~38, 2025.
 
 \bibitem{lipman2023flow}
 Y.~Lipman, R.~T.~Q. Chen, H.~Ben-Hamu, M.~Nickel, and M.~Le, ``Flow matching for generative modeling,'' in \emph{Proc.\ Int.\ Conf.\ Learning Representations (ICLR)}, 2023.
 
 \bibitem{feng2025guidance}
-R.~Feng \emph{et~al.}, ``On the guidance of flow matching,'' in \emph{Proc.\ Int.\ Conf.\ Machine Learning (ICML)}, 2025.
+R.~Feng, C.~Yu, W.~Deng, P.~Hu, and T.~Wu, ``On the guidance of flow matching,'' in \emph{Proc.\ Int.\ Conf.\ Machine Learning (ICML)}, PMLR, vol.~267, 2025, pp.~16993--17029.
 
 \bibitem{janner2022diffuser}
 M.~Janner, Y.~Du, J.~B. Tenenbaum, and S.~Levine, ``Planning with diffusion for flexible behavior synthesis,'' in \emph{Proc.\ Int.\ Conf.\ Machine Learning (ICML)}, 2022, pp.~9902--9915.
 
 \bibitem{dhariwal2021diffusion}
-P.~Dhariwal and A.~Nichol, ``Diffusion models beat GANs on image synthesis,'' in \emph{Adv.\ Neural Inf.\ Process.\ Syst.\ (NeurIPS)}, vol.~34, 2021.
+P.~Dhariwal and A.~Nichol, ``Diffusion models beat GANs on image synthesis,'' in \emph{Adv.\ Neural Inf.\ Process.\ Syst.\ (NeurIPS)}, vol.~34, 2021, pp.~8780--8794.
 
 \bibitem{laskey2017dart}
-M.~Laskey, J.~Lee, R.~Fox, A.~Dragan, and K.~Goldberg, ``DART: Noise injection for robust imitation learning in robotics,'' in \emph{Proc.\ Conf.\ Robot Learning (CoRL)}, 2017, pp.~143--156.
+M.~Laskey, J.~Lee, R.~Fox, A.~Dragan, and K.~Goldberg, ``DART: Noise injection for robust imitation learning,'' in \emph{Proc.\ Conf.\ Robot Learning (CoRL)}, 2017, pp.~143--156.
 
 \bibitem{todorov2012mujoco}
 E.~Todorov, T.~Erez, and Y.~Tassa, ``MuJoCo: A physics engine for model-based control,'' in \emph{Proc.\ IEEE/RSJ Int.\ Conf.\ Intell.\ Robots Syst.\ (IROS)}, 2012, pp.~5026--5033.
 
 \bibitem{cadene2024lerobot}
-R.~Cadene, S.~Alibert, A.~Soare, Q.~Gallouedec, A.~Zouitine, and T.~Wolf, ``LeRobot: State-of-the-art machine learning for real-world robotics in PyTorch,'' GitHub repository, 2024. [Online]. Available: \url{https://github.com/huggingface/lerobot}
+R.~Cadene, S.~Alibert, A.~Soare, Q.~Gallouedec, A.~Zouitine, and T.~Wolf, ``LeRobot: State-of-the-art machine learning for real-world robotics in PyTorch,'' GitHub repository, 2024, release v0.7.0. [Online]. Available: \url{https://github.com/huggingface/lerobot/releases/tag/v0.7.0}
 
 \bibitem{bradski2000opencv}
-G.~Bradski, ``The OpenCV library,'' \emph{Dr.\ Dobb's Journal of Software Tools}, vol.~25, no.~11, pp.~120--123, 2000.
+G.~Bradski, ``The OpenCV library,'' \emph{Dr.\ Dobb's Journal of Software Tools}, vol.~25, no.~11, pp.~120, 122--125, 2000.
 
 \bibitem{wilson1927probable}
 E.~B. Wilson, ``Probable inference, the law of succession, and statistical inference,'' \emph{J.\ Amer.\ Statist.\ Assoc.}, vol.~22, no.~158, pp.~209--212, 1927.
@@ -545,7 +547,7 @@ N.~Koenig and A.~Howard, ``Design and use paradigms for Gazebo, an open-source m
 S.~Macenski, T.~Foote, B.~Gerkey, C.~Lalancette, and W.~Woodall, ``Robot Operating System 2: Design, architecture, and uses in the wild,'' \emph{Science Robotics}, vol.~7, no.~66, eabm6074, 2022.
 
 \bibitem{ardupilot}
-ArduPilot Dev Team, ``ArduPilot,'' with the \texttt{ardupilot\_gazebo} plugin. [Online]. Available: \url{https://ardupilot.org}
+ArduPilot Dev Team, ``ArduPilot,'' with the \texttt{ardupilot\_gazebo} plugin. [Online]. Available: \url{https://ardupilot.org} and \url{https://github.com/ArduPilot/ardupilot_gazebo}
 
 \end{thebibliography}
 
