@@ -516,6 +516,9 @@ class CoopTransportEnv(gym.Env):
         self.model.body_mass[self.beam_body_id] = float(self.scenario.mass_kg)
         self.model.body_inertia[self.beam_body_id] = self.base_beam_inertia * mass_ratio
 
+        # mj_setConst restores qpos0, so refresh mass properties before setting poses.
+        mujoco.mj_setConst(self.model, self.data)
+
         # Place beam with scenario offset & yaw on ground (z = 0.030)
         bx = self.cfg.pickup_center_xy[0]
         by = self.cfg.pickup_center_xy[1] + float(self.scenario.offset_lat_m)
@@ -535,8 +538,6 @@ class CoopTransportEnv(gym.Env):
         self.data.qpos[self.uav2_jnt_qpos + 3 : self.uav2_jnt_qpos + 7] = [1.0, 0.0, 0.0, 0.0]
         self.data.qvel[:] = 0.0
 
-        # Refresh compiled mass/inertia constants & kinematics
-        mujoco.mj_setConst(self.model, self.data)
         mujoco.mj_forward(self.model, self.data)
 
         # Reset SE(3) controllers

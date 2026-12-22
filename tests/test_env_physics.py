@@ -114,3 +114,17 @@ def test_lockstep_seed_determinism():
     t1 = run_once()
     t2 = run_once()
     assert np.allclose(t1, t2, atol=1e-6), "Lockstep rollouts with identical seed diverged!"
+
+
+def test_reset_preserves_requested_beam_pose():
+    env = CoopTransportEnv(CoopEnvConfig(render_images=False))
+    try:
+        for y, yaw in [(0.2, 15), (-0.3, -25), (0, 0)]:
+            scenario = ScenarioSpec(offset_lat_m=y, offset_yaw_deg=yaw)
+            env.reset(options={"scenario": scenario})
+            beam = env.data.body(env.beam_body_id)
+            np.testing.assert_allclose(beam.xpos, [-0.8, y, 0.03], atol=1e-8)
+            half = np.deg2rad(yaw) / 2
+            np.testing.assert_allclose(beam.xquat, [np.cos(half), 0, 0, np.sin(half)], atol=1e-8)
+    finally:
+        env.close()

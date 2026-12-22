@@ -4,6 +4,7 @@
 
 Two quadrotors carry a suspended beam over a 25 cm hurdle to a pad selected by a language instruction. This MuJoCo 3.17.0 benchmark compares a classical geometric controller with SmolVLA and tests whether correcting predicted waypoints can compensate for payload weight.
 
+- **Supplementary classical implementation** — [ROS 2, Gazebo and ArduPilot source and setup](https://github.com/ynht-edu/mikasa_classic_ws/tree/8ada9d9) · [Recordings and flight summaries](https://github.com/ynht-edu/mikasa_classic_ws/blob/8ada9d9/docs/experiments.md). The comparison below uses MuJoCo throughout. Gazebo has different tether mechanics, formation timing and landing criteria.
 - **IEEEtran Report:** [`docs/EL4033-Project-Group3.pdf`](docs/EL4033-Project-Group3.pdf) ([LaTeX source](docs/EL4033-Project-Group3.tex))
 - **Fine-tuned 20k Checkpoint, Raw Dataset (`mikasa_raw_v2.tar`), & Demo Videos (Google Drive):** <https://drive.google.com/drive/folders/1kLZ3z7NdjMTe42IvUxF2D2rJ_E_pzr38>
 - **Colab Training & Evaluation Notebook:** <https://colab.research.google.com/drive/1ARUDngqf4c1qC7DKJASwGOjBCFG1Lc6b> ([`notebooks/colab_train_smolvla.ipynb`](notebooks/colab_train_smolvla.ipynb))
@@ -23,7 +24,21 @@ The demonstration controller used integral compensation. Both main VLA variants 
 
 The simulator pauses during inference. A chunk supplies ten executed commands at 10 Hz. The 5.24 ms guidance cost was timed inside the hook. These timings do not establish real-time flight performance.
 
-[Saved tables](results/tables/results_tables.md) summarize 240 nominal, 220 stress, 320 ablation and 160 sensitivity rows. The ablation suite reuses 80 paired outcomes from the main experiments, leaving 860 distinct records across 940 rows. Carry statistics include failed carries. The evaluator's `placement_oob` category includes other post-release failures even with small horizontal error. The `hurdle_collision` label also covers prohibited ground contact during transport.
+[Saved tables](results/tables/results_tables.md) summarize 240 nominal, 200 stress, 320 ablation and 160 sensitivity rows. The ablation suite reuses 80 paired outcomes from the main experiments, leaving 840 distinct records across 920 rows. Carry statistics include failed carries. The evaluator's `placement_oob` category includes other post-release failures even with small horizontal error. The `hurdle_collision` label also covers prohibited ground contact during transport.
+
+### Which version reproduces the results?
+
+The original MuJoCo reset restored the nominal beam pose after sampling lateral offset and yaw. The logged offsets describe requests. Training demonstrations, Tier A and all original stress trials started at the nominal pose. Mass, target selection, sensor noise and training trajectory disturbances still varied.
+
+For the original dataset and historical runs, use [revision f305e2b](https://github.com/karolyangqian/mikasa-vla/tree/f305e2b). Its [original Tier B CSV](https://github.com/karolyangqian/mikasa-vla/blob/f305e2b/results/csv/tier_b.csv) includes 40 invalid offset trials. The submitted Tier B CSV replaces those rows with 20 classical trials using the corrected reset. A dash in the offset row means the learned policy was not retested. No learned model was retrained.
+
+Use step 4 below to regenerate the submitted tables. New runs on this branch apply the configured offsets, so a full rerun changes the initial conditions. To reproduce only the corrected trials in a fresh file, run
+
+```bash
+mkdir -p outputs
+MUJOCO_GL=egl .venv/bin/python scripts/evaluate.py --method c_priv --tier B --condition B_ood_offset --out outputs/offset.csv
+MUJOCO_GL=egl .venv/bin/python scripts/evaluate.py --method c_cv --tier B --condition B_ood_offset --out outputs/offset.csv --append
+```
 
 ## Architecture Overview
 
@@ -122,12 +137,12 @@ MUJOCO_GL=egl .venv/bin/python scripts/plot_results.py \
 
 ### 5. Record a new comparison video
 
-Video recording reruns policies and requires the learned evaluation environment. The full suite also generates the four demo scenarios by default. This example uses the rounded initial offsets from the saved blue 0.6 kg case.
+Video recording reruns policies and requires the learned evaluation environment. The full suite also generates the four demo scenarios by default. This example uses the actual nominal pose from the saved blue 0.6 kg case.
 
 ```bash
 MUJOCO_GL=egl .venv/bin/python scripts/record_rollouts.py \
   --methods c_cv v_naive v_guided --mass_kg 0.6 --pad blue --seed 1000 \
-  --offset_lat_m 0.0086 --offset_yaw_deg 3.12 \
+  --offset_lat_m 0 --offset_yaw_deg 0 \
   --checkpoint /path/to/final_20k_pretrained_model \
   --stats /path/to/dataset_stats.json --out outputs/videos/comparison.mp4
 ```
