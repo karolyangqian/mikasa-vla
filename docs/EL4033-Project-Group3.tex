@@ -14,7 +14,7 @@ Code: \url{https://github.com/karolyangqian/mikasa-vla}. YouTube: [URL pending].
 \maketitle
 
 \begin{abstract}
-Two quadrotors must lift a beam over a 25\,cm hurdle and deliver it to a pad named in an instruction. We trained SmolVLA on demonstrations from a classical controller with vertical integral feedback. We then disabled that feedback to test whether a waypoint policy could compensate for payload weight through its commands alone. In 60 paired MuJoCo trials, the unguided policy succeeded 19 times (31.7\%). Adjusting predicted height, separation and level during action generation raised this to 57 (95.0\%). A classical vision and control pipeline completed all 60 trials. Restoring integral feedback under the unguided policy recovered 28 of 30 nominal trials, compared with 29 for guidance. At 0.8\,kg the integral variant completed eight of ten trials and guidance completed none. The choice of flight controller therefore explains much of the observed performance gap.
+Two quadrotors must lift a beam over a 25\,cm hurdle and deliver it to a pad named in an instruction. We trained SmolVLA on demonstrations from a classical controller with vertical integral feedback. We then disabled that feedback to test whether a waypoint policy could compensate for payload weight through its commands alone. In 60 paired MuJoCo trials, the unguided policy succeeded 19 times (31.7\%). Adjusting predicted height, separation and level during action generation raised this to 57 (95.0\%). A classical vision and control pipeline completed all 60 trials, and all 60 again when re-implemented with ArduPilot in Gazebo. Restoring integral feedback under the unguided policy recovered 28 of 30 nominal trials, compared with 29 for guidance. At 0.8\,kg the integral variant completed eight of ten trials and guidance completed none. The choice of flight controller therefore explains much of the observed performance gap.
 \end{abstract}
 \begin{IEEEkeywords}
 Cooperative aerial transport, geometric control, imitation learning, flow matching.
@@ -51,7 +51,7 @@ V-Guided & Also uses thrust and acceleration to adjust predicted positions.\\
 
 \section{Task and system model}
 \subsection{Workspace and success criteria}
-We simulated the transport task in MuJoCo~\cite{todorov2012mujoco}. Each quadrotor weighs 0.80\,kg. Their initial positions are $(-1.15,\mp0.45,0.85)$\,m. The pickup area is centered at $(-0.80,0)$\,m. A hurdle at $x=0$ measures 0.06\,m along the route, 2.70\,m across it and 0.25\,m high. The blue and red pads lie at $(0.85,-0.55)$ and $(0.85,0.55)$\,m. Each pad is a 0.40\,m square. Since the beam spans 0.90\,m, the target applies to its center (Fig.~\ref{fig:f1}).
+We simulated the transport task in MuJoCo~\cite{todorov2012mujoco} and rebuilt the same scene in Gazebo~\cite{koenig2004gazebo} for the classical method (Section~\ref{sec:sitl}). Each quadrotor weighs 0.80\,kg. Their initial positions are $(-1.15,\mp0.45,0.85)$\,m. The pickup area is centered at $(-0.80,0)$\,m. A hurdle at $x=0$ measures 0.06\,m along the route, 2.70\,m across it and 0.25\,m high. The blue and red pads lie at $(0.85,-0.55)$ and $(0.85,0.55)$\,m. Each pad is a 0.40\,m square. Since the beam spans 0.90\,m, the target applies to its center (Fig.~\ref{fig:f1}).
 
 The instruction selects a pad. Within the 25\,s episode, both hooks must engage, transport the beam and release it cleanly. A latch command above 0.70 engages a hook within 10\,cm of its eyelet. Release requires two consecutive commands below 0.30. A hurdle strike, prohibited ground contact during carrying or an inter-vehicle collision disqualifies the trial. After release the final center position $p_b$, height $z_b$ and tilt $\theta_b$ must satisfy
 \begin{equation}
@@ -125,7 +125,7 @@ We bound the vertical force from below at 1.5\,N and limit desired tilt to $32^\
 
 \section{SmolVLA and cooperative guidance}
 \subsection{Demonstrations and training}
-We collected perturbed C-Priv demonstrations using a DART-inspired procedure~\cite{laskey2017dart}. The expert used integral feedback. We sampled mass uniformly over $[0.20,0.60]$\,kg and cruise height over $[0.85,0.96]$\,m. Lateral displacement ranged over $\pm0.22$\,m and yaw over $\pm18^\circ$. We held random position disturbances for 15--25 steps and smoothed the transitions so that the expert could demonstrate recovery.
+We collected perturbed C-Priv demonstrations using a DART-inspired procedure~\cite{laskey2017dart}. The expert used integral feedback. We sampled mass uniformly over $[0.20,0.60]$\,kg and cruise height over $[0.85,0.96]$\,m. The beam always started at its nominal pose, because a reset error discarded the sampled lateral and yaw offsets (Section~\ref{sec:limits}). We held random position disturbances for 15--25 steps and smoothed the transitions so that the expert could demonstrate recovery.
 
 Of 550 attempts, 191 were rejected. The remaining 359 episodes contain 51,259 frames at 10\,Hz, with 171 blue and 188 red targets. We included 50 post-latch retargeting segments with a constant instruction within each segment. This avoids training on a 50-step sequence with contradictory targets. We sorted the episodes by seed and periodically reserved 18 for validation, leaving 341 for training. Accepted seeds range from 0 to 548 and do not overlap with the evaluation seeds. We report the 20,000-step checkpoint. No separate validation loss was recorded.
 
@@ -262,9 +262,9 @@ Finding color masks costs work proportional to the number of pixels during initi
 
 \section{Experiments and results}
 \subsection{Paired evaluation}
-All results use MuJoCo 3.17.0. Tier A varies initial lateral position by up to 0.20\,m and yaw by up to $15^\circ$. It crosses three masses (0.2, 0.4 and 0.6\,kg), two pads and seeds 1000--1009. Tier B uses seeds 2000--2009 for each of six stress conditions. Pairing matches initial scenarios across methods. The neural sampler can still vary between runs.
+All results except those in Section~\ref{sec:sitl} use MuJoCo 3.17.0. Tier A crosses three masses (0.2, 0.4 and 0.6\,kg), two pads and seeds 1000--1009. The beam starts at its nominal pose, so seeds change only sensing and sampling noise and the intervals understate scenario uncertainty. Tier B uses seeds 2000--2009 for each of six stress conditions. The offset condition covers only the classical methods, which we re-ran after correcting the reset. Pairing matches initial scenarios across methods. The neural sampler can still vary between runs.
 
-The four CSV files contain 240 nominal, 220 stress, 320 ablation and 160 sensitivity records. The ablations reuse 80 baseline records, leaving 860 distinct records across 940 rows. We compare methods within each experiment. We report Wilson intervals for success~\cite{wilson1927probable}, means and standard deviations for continuous results, and paired bootstrap intervals for differences. McNemar tests~\cite{mcnemar1947note} use the two counts of trials won by only one method. We use an exact binomial test below 25 discordant outcomes and a continuity-corrected chi-square test otherwise. Table~\ref{tab:tier_a} gives unadjusted pairwise results. For the seven comparisons against full guidance in the nominal ablation subset, we also computed exact two-sided McNemar tests from the paired CSV records and applied Holm's correction~\cite{holm1979} within this family.
+The four CSV files contain 240 nominal, 220 stress, 320 ablation and 160 sensitivity records. We exclude the 40 original offset records and add 20 corrected classical ones. The ablations reuse 80 baseline records, leaving 840 distinct records across 920 rows. We compare methods within each experiment. We report Wilson intervals for success~\cite{wilson1927probable}, means and standard deviations for continuous results, and paired bootstrap intervals for differences. McNemar tests~\cite{mcnemar1947note} use the two counts of trials won by only one method. We use an exact binomial test below 25 discordant outcomes and a continuity-corrected chi-square test otherwise. Table~\ref{tab:tier_a} gives unadjusted pairwise results. For the seven comparisons against full guidance in the nominal ablation subset, we also computed exact two-sided McNemar tests from the paired CSV records and applied Holm's correction~\cite{holm1979} within this family.
 \begin{table*}[t]
 \centering
 \caption{Tier A results for 60 matched scenarios per method. Brackets show 95\% intervals. Continuous entries show mean $\pm$ standard deviation. Compute time is per classical call or learned chunk.}
@@ -296,11 +296,11 @@ Both classical methods completed all 60 scenarios (Table~\ref{tab:tier_a}). V-Na
 
 Grouping the 60 guided trials by mass gives mean M6 values of 8.25, 13.55 and 18.98\,cm at 0.2, 0.4 and 0.6\,kg, respectively. Equation~\eqref{eq:droop} predicts 7.01, 14.01 and 21.02\,cm. The largest discrepancy is about 2.04\,cm. M6 includes acceleration and changing commands throughout transport, whereas the derivation assumes steady flight.
 
-Figure~\ref{fig:f2} shows why M6 and clearance answer different questions. At 0.6\,kg the unguided beam bottom reached only 17.1\,cm. Guidance raised the command enough to reach 29.7\,cm and maintain at least 28.5\,cm near the hurdle, a 3.5\,cm margin. The drones still tracked below the raised command. Across Tier A, guided M6 was 13.59\,cm despite 95\% success.
+Figure~\ref{fig:f2} shows why M6 and clearance answer different questions. At 0.6\,kg the unguided beam bottom reached only 17.1\,cm. Guidance raised the command enough to reach 29.7\,cm and maintain at least 28.5\,cm near the hurdle, a 3.5\,cm margin. The drones still tracked below the raised command. C-CV overshoots to 49.0\,cm after pickup, then settles near 37\,cm. Across Tier A, guided M6 was 13.59\,cm despite 95\% success.
 \begin{figure}[t]
     \centering
     \includegraphics[width=\linewidth]{F2_rollout_timeseries.pdf}
-    \caption{Blue target, 0.6\,kg, seed 1000. The height trace compares the beam bottom with the 25\,cm hurdle. M6 measures UAV tracking error relative to each command.}
+    \caption{Blue target, 0.6\,kg, seed 1000. The height trace compares the beam bottom with the 25\,cm hurdle and includes the Gazebo flight of Section~\ref{sec:sitl}. M6 measures UAV tracking error relative to each command.}
     \label{fig:f2}
 \end{figure}
 \begin{table}[t]
@@ -309,20 +309,20 @@ Figure~\ref{fig:f2} shows why M6 and clearance answer different questions. At 0.
 \label{tab:tier_b}
 \setlength{\tabcolsep}{3.5pt}
 \scriptsize
-\resizebox{\linewidth}{!}{\begin{tabular}{@{}lcccc@{}}
+\resizebox{\linewidth}{!}{\begin{tabular}{@{}lccccc@{}}
 \toprule
-Condition & \texttt{C-Priv} & \texttt{C-CV} & \texttt{V-Naive} & \texttt{V-Guided} \\
+Condition & \texttt{C-Priv} & \texttt{C-CV} & \texttt{C-CV}$^\S$ & \texttt{V-Naive} & \texttt{V-Guided} \\
 \midrule
-Tier A ref.\ (pooled) & 100\% / 4.7 & 100\% / 4.8 & 32\% / 15.8 & 95\% / 13.6 \\
+Tier A ref.\ (pooled) & 100\% / 4.7 & 100\% / 4.8 & 100\% / 7.5 & 32\% / 15.8 & 95\% / 13.6 \\
 \midrule
-OOD Mass $0.8$\,kg & 100\% / 6.4 & 100\% / 6.4 & 0\% / 26.9 & 0\% / 28.4 \\
-OOD Mass $1.0$\,kg & 100\% / 7.2 & 100\% / 7.2 & 0\% / 17.8 & 0\% / 39.9 \\
-OOD Offset $\pm 0.30$\,m / $\pm 25^\circ$ & 100\% / 4.6 & 100\% / 4.7 & 0\% / 13.2 & 90\% / 13.5 \\
-Mid-Flight Pad Switch & 100\% / 4.8 & 100\% / 4.8 & 0\% / 13.5 & 100\% / 13.6 \\
-Cam Noise L1 ($\sigma=0.02$) & N/A$^\dagger$ & 100\% / 4.6 & 0\% / 13.8 & 80\% / 13.7 \\
-Cam Noise L2 ($\sigma=0.05$) & N/A$^\dagger$ & 100\% / 4.6 & 0\% / 13.4 & 80\% / 13.5 \\
+OOD Mass $0.8$\,kg & 100\% / 6.4 & 100\% / 6.4 & 100\% / 9.2 & 0\% / 26.9 & 0\% / 28.4 \\
+OOD Mass $1.0$\,kg & 100\% / 7.2 & 100\% / 7.2 & 100\% / 10.0 & 0\% / 17.8 & 0\% / 39.9 \\
+OOD Offset $\pm 0.30$\,m / $\pm 25^\circ$ & 100\% / 4.6 & 100\% / 4.6 & 100\% / 7.4 & N/T$^\ddagger$ & N/T$^\ddagger$ \\
+Mid-Flight Pad Switch & 100\% / 4.8 & 100\% / 4.8 & 100\% / 7.8 & 0\% / 13.5 & 100\% / 13.6 \\
+Cam Noise L1 ($\sigma=0.02$) & N/A$^\dagger$ & 100\% / 4.6 & N/T & 0\% / 13.8 & 80\% / 13.7 \\
+Cam Noise L2 ($\sigma=0.05$) & N/A$^\dagger$ & 100\% / 4.6 & N/T & 0\% / 13.4 & 80\% / 13.5 \\
 \bottomrule
-\multicolumn{5}{@{}l@{}}{\tiny $^\dagger$\texttt{C-Priv} reads ground-truth state directly and is invariant to RGB pixel noise.}
+\multicolumn{6}{@{}l@{}}{\tiny $^\dagger$\texttt{C-Priv} reads ground-truth state directly and is invariant to RGB pixel noise. $^\ddagger$Not tested with the corrected reset. $^\S$ArduPilot in Gazebo (Section~\ref{sec:sitl}).}
 \end{tabular}}
 \end{table}
 \begin{table}[t]
@@ -342,14 +342,14 @@ Tier & Method ($n$) & Success & \texttt{hurdle\_coll.} & \texttt{place\_oob} & \
 \midrule
 \multirow{4}{*}{Tier B} & \texttt{C-Priv} ($40$) & 40 & 0 & 0 & 0 \\
  & \texttt{C-CV} ($60$) & 60 & 0 & 0 & 0 \\
- & \texttt{V-Naive} ($60$) & 0 & 40 & 0 & 20 \\
- & \texttt{V-Guided} ($60$) & 35 & 20 & 5 & 0 \\
+ & \texttt{V-Naive} ($50$) & 0 & 30 & 0 & 20 \\
+ & \texttt{V-Guided} ($50$) & 26 & 20 & 4 & 0 \\
 \bottomrule
 \end{tabular}}
 \end{table}
 
 \subsection{Stress tests and failure labels}
-Tier B increases mass or initial displacement, changes the target 2--4\,s after latching, or adds Gaussian pixel noise (Table~\ref{tab:tier_b}). C-Priv skips the two image tests. V-Guided completed nine offset trials, all ten switches and eight trials at each noise level. A 10/10 result has a 95\% Wilson lower limit of about 72\%. Retargeting appeared in training, so these trials test switching within a continuous episode.
+Tier B increases mass or initial displacement, changes the target 2--4\,s after latching, or adds Gaussian pixel noise (Table~\ref{tab:tier_b}). C-Priv skips the two image tests. V-Guided completed all ten switches and eight trials at each noise level. A 10/10 result has a 95\% Wilson lower limit of about 72\%. Retargeting appeared in training, so these trials test switching within a continuous episode.
 
 Table~\ref{tab:m9} reports the evaluator's labels. The hurdle category also includes ground contact during transport. The placement category includes other post-release failures after the evaluator has checked for collisions, missed latches, wrong pads and early drops. For example, the failed 0.2\,kg blue V-Naive trial at seed 1005 ended just 0.948\,cm from the target horizontally. All three nominal guided failures also ended within 12\,cm. The CSV alone cannot identify which remaining final-state check failed.
 
@@ -381,7 +381,7 @@ Full guidance beat the variant without lift in 21 paired cases and lost none (Ho
 
 Removing the lift term reduced nominal success to 8/30. A fixed 14\,cm correction reached 20/30. Removing spacing raised RMS separation error from 0.14 to 0.24\,cm. Removing leveling raised mean peak tilt from $0.25^\circ$ to $0.43^\circ$ without changing success. These terms affect formation quality even where the task threshold is forgiving.
 
-Equation~\eqref{eq:lift} predicts 10.16\,cm of command lift at $\eta=0.03$, just below the estimated 10.7\,cm requirement. At $\eta=0.08$ it predicts 17.84\,cm. Across four spacing weights these settings achieved 0/40 and 35/40 successes respectively, using the same ten scenarios at each weight. The two traces in Fig.~\ref{fig:f2} differ by 17.0\,cm in peak mean command height (1.055 versus 0.885\,m). The peaks occur at different times, so this comparison cannot isolate the network's contribution.
+Equation~\eqref{eq:lift} predicts 10.16\,cm of command lift at $\eta=0.03$, just below the estimated 10.7\,cm requirement. At $\eta=0.08$ it predicts 17.84\,cm. Across four spacing weights these settings achieved 0/40 and 35/40 successes respectively, using the same ten scenarios at each weight. The two learned traces in Fig.~\ref{fig:f2} differ by 17.0\,cm in peak mean command height (1.055 versus 0.885\,m). The peaks occur at different times, so this comparison cannot isolate the network's contribution.
 
 Figure~\ref{fig:f3} varies spacing weight and step size on ten blue 0.6\,kg cases per cell. All four cells at $\eta=0.03$ failed. At $\eta=0.08,0.15,0.25$, success ranged from 70\% to 100\%. Some settings beyond the sufficient step-size condition still succeeded. The grid reuses nominal scenarios and cannot establish performance on new tasks.
 \begin{figure}[t]
@@ -390,6 +390,31 @@ Figure~\ref{fig:f3} varies spacing weight and step size on ten blue 0.6\,kg case
     \caption{Sensitivity to spacing weight and correction step size at 0.6\,kg. Each cell summarizes the same ten blue-pad scenarios.}
     \label{fig:f3}
 \end{figure}
+
+\subsection{Classical method on ArduPilot}\label{sec:sitl}
+To test the classical method outside our own controller, we re-implemented it as ROS\,2 nodes~\cite{macenski2022ros2} and flew it on two simulated ArduCopter vehicles~\cite{ardupilot} in Gazebo. The scene, vehicle mass, beam, camera, planner heights and segment durations match Section II. The planner sends position targets at 20\,Hz through MAVROS, and ArduPilot replaces the geometric tracker. Color detection has no fallback coordinates, and the shared path slows when formation error grows. Beam offsets were applied using the same seeds, up to 0.20\,m and $15^\circ$.
+
+Table~\ref{tab:sitl} summarizes 60 flights, all successful. M6 is higher than for C-CV in MuJoCo (4.75\,cm) because the vehicles lag the rising target during pickup. In cruise the height error stayed near 0.1\,cm in the nominal check flight, which is consistent with ArduPilot's own integral action. All 40 stress flights in Table~\ref{tab:tier_b} also succeeded, with the camera-noise conditions left untested. In three pad-switch flights the instruction changed while the beam was still being lifted. Three modeling differences remain. The tether stops rigidly at 0.45\,m instead of stretching, a hook engages only when nearly level with its free position, and rotor yaw torque is weaker. The two C-CV versions therefore agree in task outcome, but their metrics should not be read as a controller ranking.
+\begin{table}[t]
+\centering
+\caption{Classical method on ArduPilot in Gazebo, 20 flights per mass. Entries show mean $\pm$ standard deviation.}
+\label{tab:sitl}
+\setlength{\tabcolsep}{3.5pt}
+\scriptsize
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+Metric & 0.2\,kg & 0.4\,kg & 0.6\,kg & All \\
+\midrule
+Success & 20/20 & 20/20 & 20/20 & 60/60 \\
+Placement M2 (cm) & 1.30 $\pm$ 0.65 & 1.25 $\pm$ 0.69 & 1.20 $\pm$ 0.67 & 1.25 $\pm$ 0.66 \\
+Separation M3 (cm) & 0.53 $\pm$ 0.27 & 0.55 $\pm$ 0.27 & 0.56 $\pm$ 0.28 & 0.55 $\pm$ 0.27 \\
+Tilt M4 ($^\circ$) & 0.11 $\pm$ 0.10 & 0.12 $\pm$ 0.10 & 0.12 $\pm$ 0.08 & 0.12 $\pm$ 0.09 \\
+Imbalance M5 (\%) & 0.6 $\pm$ 0.5 & 2.5 $\pm$ 0.7 & 2.7 $\pm$ 0.6 & 1.9 $\pm$ 1.1 \\
+Droop M6 (cm) & 6.52 $\pm$ 0.06 & 7.47 $\pm$ 0.05 & 8.35 $\pm$ 0.07 & 7.45 $\pm$ 0.76 \\
+Time M7 (s) & 16.2 $\pm$ 0.3 & 16.2 $\pm$ 0.3 & 16.2 $\pm$ 0.3 & 16.2 $\pm$ 0.3 \\
+\bottomrule
+\end{tabular}
+\end{table}
 
 \section{Discussion}
 \subsection{Why heavy loads remain difficult}
@@ -400,12 +425,15 @@ The estimate starts growing only when the load develops. At 10\,Hz the filter ti
 \subsection{Which controller should we use?}
 C-CV is the practical choice for this fixed workspace. Color contrast, geometric calibration and stored coordinates simplify localization. The logged results do not show how often fallback coordinates were used. Gaussian noise does not test severe occlusion, changing illumination or camera motion. The learned policy also relies on a narrow vocabulary and demonstrations filtered for success.
 
-The controller shift is central to interpreting the comparison. Guidance and V-Naive share the same PD tracker, so their comparison measures the effect of changing the sampler. Restoring the demonstration controller recovers much of the loss without altering the sampler. A combined guided and integral variant remains untested. It could overcompensate unless the correction accounts for the integral force.
+The controller shift is central to interpreting the comparison. Guidance and V-Naive share the same PD tracker, so their comparison measures the effect of changing the sampler. Restoring the demonstration controller recovers much of the loss without altering the sampler. Common autopilots such as ArduPilot already include integral action, so PD-only tracking is a condition we chose for this study. A combined guided and integral variant remains untested. It could overcompensate unless the correction accounts for the integral force.
 
 \subsection{Timing and deployment}
 The CPU measurements average 0.02\,ms per C-Priv call and 0.05\,ms per C-CV call. On the L4, V-Naive and V-Guided averaged 385.13 and 383.75\,ms per chunk. Timing the guidance hook separately gave 5.24\,ms per chunk, about 1.37\% of inference time. The difference between the two end-to-end means cannot isolate this cost.
 
 MuJoCo pauses during inference. Ten commands cover one simulated second, but the first command on a real vehicle could already be stale. A hardware study should test delayed observations, asynchronous replanning~\cite{black2025rtc} and noisy thrust estimates before drawing conclusions about real-time operation.
+
+\subsection{Limitations}\label{sec:limits}
+All results come from simulation. A late audit found that the MuJoCo reset discarded the sampled beam offset and yaw, so the saved trials and demonstrations used one beam pose. After the correction, C-Priv and C-CV again completed all 60 Tier A trials and every Tier B cell. We did not retrain or re-evaluate the learned policies, so their tolerance to initial beam pose is unknown.
 
 \section{Conclusion}
 With PD tracking, adjusting predicted waypoints raised nominal success from 19/60 to 57/60. The lift correction accounted for most of this improvement. Restoring integral feedback achieved similar nominal performance on the paired subset and handled heavier loads better. For a calibrated workspace with access to the flight controller, the classical solution gave the most consistent results. Guidance offers another option when only the commanded trajectory can be changed.
@@ -423,7 +451,7 @@ Member and NIM & Sections and responsibilities\\
 \midrule
 Gregorius Yoga Robianto\newline 13223010 & III, V. Geometric flight control, integral gains, C-Priv evaluation and vertical stability analysis.\\
 Dimas Anggiat\newline 13223039 & I--III, VI. OpenCV localization, noise tests, figures, report layout, documentation and video.\\
-Yayat Nurhidayat\newline 13223071 & II--III. MuJoCo scene, cable and hurdle physics, sensor model, expert planner and clearance checks.\\
+Yayat Nurhidayat\newline 13223071 & II--III, VI. MuJoCo scene, expert planner, beam-offset correction, C-CV re-runs, and the ROS\,2, Gazebo and ArduPilot implementation and tests.\\
 Bennaya Jonathan RP Siagian\newline 13223099 & IV--VII. Guidance, load estimation, evaluation scripts, paired statistics, ablations and sensitivity.\\
 Karol Yangqian Poetracahya\newline 13523093 & II, IV, VI. Simulation integration, DART and LeRobot pipeline, SmolVLA training and V-Naive trials.\\
 \bottomrule
@@ -431,10 +459,10 @@ Karol Yangqian Poetracahya\newline 13523093 & II, IV, VI. Simulation integration
 \end{table}
 
 \section*{GenAI declaration}
-Antigravity (Gemini) assisted with project design, code generation, debugging, simulation, control, data collection, model integration, evaluation, plots and report drafting. Claude assisted with checking derivations, recomputing statistics and revising the analysis. OpenAI Codex assisted with repository cleanup, code and data checks, mathematical interpretation, writing and IEEEtran formatting. The experimental results come from saved simulation records. Further details appear in \texttt{docs/genai\_log.md}.
+Antigravity (Gemini) assisted with project design, code generation, debugging, simulation, control, data collection, model integration, evaluation, plots and report drafting. Claude assisted with checking derivations, recomputing statistics, revising the analysis, auditing the code, correcting the reset error, re-running classical trials, writing and testing the ROS\,2, Gazebo and ArduPilot implementation, and preparing Section~\ref{sec:sitl}, Fig.~\ref{fig:f2}, the video slides and the narration script. The MAVROS, simulation, interface and visualization packages of that implementation were adapted from an earlier drone project by one author's team. Claude assisted with adapting them and with writing the perception, planning and evaluation packages. OpenAI Codex assisted with repository cleanup, code and data checks, mathematical interpretation, writing and IEEEtran formatting. The experimental results come from saved simulation records. Further details appear in \texttt{docs/genai\_log.md}.
 
 \IEEEtriggeratref{14}
-\begin{thebibliography}{23}\footnotesize
+\begin{thebibliography}{26}\footnotesize
 
 \bibitem{lee2010geometric}
 T.~Lee, M.~Leok, and N.~H. McClamroch, ``Geometric tracking control of a quadrotor UAV on SE(3),'' in \emph{Proc.\ IEEE Conf.\ Decision Control (CDC)}, 2010, pp.~5420--5425.
@@ -504,6 +532,15 @@ Q.~McNemar, ``Note on the sampling error of the difference between correlated pr
 
 \bibitem{holm1979}
 S.~Holm, \textquotedblleft A simple sequentially rejective multiple test procedure,\textquotedblright{} \emph{Scand. J. Statist.}, vol.~6, no.~2, pp.~65--70, 1979.
+
+\bibitem{koenig2004gazebo}
+N.~Koenig and A.~Howard, ``Design and use paradigms for Gazebo, an open-source multi-robot simulator,'' in \emph{Proc.\ IEEE/RSJ Int.\ Conf.\ Intell.\ Robots Syst.\ (IROS)}, 2004, pp.~2149--2154.
+
+\bibitem{macenski2022ros2}
+S.~Macenski, T.~Foote, B.~Gerkey, C.~Lalancette, and W.~Woodall, ``Robot Operating System 2: Design, architecture, and uses in the wild,'' \emph{Science Robotics}, vol.~7, no.~66, eabm6074, 2022.
+
+\bibitem{ardupilot}
+ArduPilot Dev Team, ``ArduPilot,'' with the \texttt{ardupilot\_gazebo} plugin. [Online]. Available: \url{https://ardupilot.org}
 
 \end{thebibliography}
 
