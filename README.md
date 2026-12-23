@@ -4,7 +4,7 @@
 
 Two quadrotors carry a suspended beam over a 25 cm hurdle to a pad selected by a language instruction. This MuJoCo 3.17.0 benchmark compares a classical geometric controller with SmolVLA and tests whether correcting predicted waypoints can compensate for payload weight.
 
-- **Supplementary classical implementation** — [ROS 2, Gazebo and ArduPilot source and setup](https://github.com/ynht-edu/mikasa_classic_ws/tree/8ada9d9) · [Recordings and flight summaries](https://github.com/ynht-edu/mikasa_classic_ws/blob/8ada9d9/docs/experiments.md). The comparison below uses MuJoCo throughout. Gazebo has different tether mechanics, formation timing and landing criteria.
+- **Supplementary classical implementation** — [ROS 2, Gazebo and ArduPilot source and setup](https://github.com/ynht-edu/mikasa_classic_ws/tree/main) · [Recordings and flight summaries](https://github.com/ynht-edu/mikasa_classic_ws/blob/main/docs/experiments.md). The comparison below uses MuJoCo throughout. Gazebo has different tether mechanics, formation timing and landing criteria.
 - **IEEEtran Report:** [`docs/EL4033-Project-Group3.pdf`](docs/EL4033-Project-Group3.pdf) ([LaTeX source](docs/EL4033-Project-Group3.tex))
 - **Fine-tuned 20k Checkpoint, Raw Dataset (`mikasa_raw_v2.tar`), & Demo Videos (Google Drive):** <https://drive.google.com/drive/folders/1kLZ3z7NdjMTe42IvUxF2D2rJ_E_pzr38>
 - **Colab Training & Evaluation Notebook:** <https://colab.research.google.com/drive/1ARUDngqf4c1qC7DKJASwGOjBCFG1Lc6b> ([`notebooks/colab_train_smolvla.ipynb`](notebooks/colab_train_smolvla.ipynb))

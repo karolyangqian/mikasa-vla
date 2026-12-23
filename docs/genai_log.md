@@ -18,7 +18,7 @@ This log supplements the declaration in the report. It records the scope of AI a
 
 ## Evidence and limits
 
-- The Gazebo entries in Tables III and VI use [the companion flight summaries](https://github.com/ynht-edu/mikasa_classic_ws/blob/8ada9d9/docs/experiments.md). The pooled nominal estimates combine three groups of 20 using their reported means and sample standard deviations, including between-group variation. Individual Gazebo flight logs were unavailable for independent verification.
+- The Gazebo entries in Tables III and VI use [the companion flight summaries](https://github.com/ynht-edu/mikasa_classic_ws/blob/main/docs/experiments.md). The pooled nominal estimates combine three groups of 20 using their reported means and sample standard deviations, including between-group variation. Individual Gazebo flight logs were unavailable for independent verification.
 
 - The numerical results come from the simulation and evaluation pipeline. The four submitted CSVs contain 920 rows including 80 reused baseline records. They replace the 40 invalid offset records at f305e2b with 20 corrected classical trials.
 - The local dataset manifest records 359 accepted episodes and 191 rejected attempts. The training mass sampling interval was 0.20–0.60 kg.
