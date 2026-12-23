@@ -8,7 +8,7 @@ Two quadrotors carry a suspended beam over a 25 cm hurdle to a pad selected by a
 - **IEEEtran Report:** [`docs/EL4033-Project-Group3.pdf`](docs/EL4033-Project-Group3.pdf) ([LaTeX source](docs/EL4033-Project-Group3.tex))
 - **Fine-tuned 20k Checkpoint, Raw Dataset (`mikasa_raw_v2.tar`), & Demo Videos (Google Drive):** <https://drive.google.com/drive/folders/1kLZ3z7NdjMTe42IvUxF2D2rJ_E_pzr38>
 - **Colab Training & Evaluation Notebook:** <https://colab.research.google.com/drive/1ARUDngqf4c1qC7DKJASwGOjBCFG1Lc6b> ([`notebooks/colab_train_smolvla.ipynb`](notebooks/colab_train_smolvla.ipynb))
-- **YouTube** — [URL pending]
+- **YouTube** — <https://youtu.be/lFjUK49C9_E>
 - [GenAI usage log](docs/genai_log.md)
 
 ## Results
