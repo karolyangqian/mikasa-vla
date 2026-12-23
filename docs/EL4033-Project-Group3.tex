@@ -277,7 +277,7 @@ The four CSV files contain 240 nominal, 200 stress, 320 ablation and 160 sensiti
 \scriptsize
 \resizebox{\linewidth}{!}{\begin{tabular}{@{}lcccccccc@{}}
 \toprule
-Method & SR (\%) [95\% CI] & Place. (cm) & Sep. (cm) & Tilt ($^\circ$) & Imb. (\%) & Droop M6 (cm) & Time (s) & Compute (ms) \\
+Method & SR M1 (\%) [95\% CI] & Place. M2 (cm) & Sep. M3 (cm) & Tilt M4 ($^\circ$) & Imb. M5 (\%) & Droop M6 (cm) & Time M7 (s) & Compute M8 (ms) \\
 \midrule
 \texttt{C-Priv} (oracle) & 100.0 [94.0, 100.0] & 3.51 $\pm$ 1.30 & 0.00 $\pm$ 0.00 & 0.01 $\pm$ 0.00 & 0.0 $\pm$ 0.0 & 4.74 $\pm$ 0.64 & 14.7 $\pm$ 0.0 & 0.02 $\pm$ 0.00 \\
 \texttt{C-CV} (OpenCV) & 100.0 [94.0, 100.0] & 3.66 $\pm$ 1.37 & 0.14 $\pm$ 0.00 & 0.01 $\pm$ 0.01 & 0.0 $\pm$ 0.0 & 4.75 $\pm$ 0.63 & 14.7 $\pm$ 0.0 & 0.05 $\pm$ 0.01 \\
@@ -287,7 +287,7 @@ Method & SR (\%) [95\% CI] & Place. (cm) & Sep. (cm) & Tilt ($^\circ$) & Imb. (\
 \end{tabular}}\par\smallskip
 \resizebox{\linewidth}{!}{\begin{tabular}{@{}lccccccc@{}}
 \toprule
-Paired Comparisons ($\Delta = A - B$) & $\Delta$SR (pp) & McNemar $b/c$ & $p$-value & $\Delta$Sep (cm) [95\% CI] & $\Delta$Tilt ($^\circ$) [95\% CI] & $\Delta$M6 (cm) [95\% CI] & $n_{\text{carry}}/n_{\text{succ}}$ \\
+Paired Comparisons ($\Delta = A - B$) & $\Delta$SR M1 (pp) & McNemar $b/c$ & $p$-value & $\Delta$Sep M3 (cm) [95\% CI] & $\Delta$Tilt M4 ($^\circ$) [95\% CI] & $\Delta$M6 (cm) [95\% CI] & $n_{\text{carry}}/n_{\text{succ}}$ \\
 \midrule
 \texttt{V-Guided} vs.\ \texttt{V-Naive} & +63.3 & 39 / 1 & $<0.001$ & -0.09 [-0.10, -0.07] & -0.09 [-0.18, -0.02] & -2.22 [-3.25, -1.25] & 60 / 18 \\
 \texttt{V-Guided} vs.\ \texttt{C-CV} & -5.0 & 0 / 3 & 0.250 & -0.01 [-0.02, -0.00] & +0.28 [0.23, 0.34] & +8.84 [7.91, 9.81] & 60 / 57 \\
@@ -312,7 +312,7 @@ Figure~\ref{fig:f2} shows why M6 and clearance answer different questions. At 0.
 \end{figure}
 \begin{table}[t]
 \centering
-\caption{Stress tests with ten trials per cell. Entries give success rate and M6 in centimeters. The pooled reference uses 60 trials.}
+\caption{Stress tests with ten trials per cell. Entries show success rate M1 (\%) / droop M6 (cm). The pooled reference uses 60 trials.}
 \label{tab:tier_b}
 \setlength{\tabcolsep}{3.5pt}
 \scriptsize
@@ -340,7 +340,9 @@ Cam Noise L2 ($\sigma=0.05$) & N/A$^\dagger$ & 100\% / 4.6 & N/T & 0\% / 13.4 & 
 \scriptsize
 \resizebox{\linewidth}{!}{\begin{tabular}{@{}llcccc@{}}
 \toprule
-Tier & Method ($n$) & Success & \texttt{hurdle\_coll.} & \texttt{place\_oob} & \texttt{timeout} \\
+& & & \multicolumn{3}{c}{Failure counts (M9)} \\
+\cmidrule(l){4-6}
+Tier & Method ($n$) & Successes & \texttt{hurdle\_coll.} & \texttt{place\_oob} & \texttt{timeout} \\
 \midrule
 \multirow{4}{*}{Tier A} & \texttt{C-Priv} ($60$) & 60 & 0 & 0 & 0 \\
  & \texttt{C-CV} ($60$) & 60 & 0 & 0 & 0 \\
@@ -368,7 +370,7 @@ Table~\ref{tab:m9} reports the evaluator's labels. The hurdle category also incl
 \scriptsize
 \resizebox{\linewidth}{!}{\begin{tabular}{@{}lccccccc@{}}
 \toprule
-Variant & Tier A SR ($n=30$) [95\% CI] & Sep.\ (cm) & Tilt ($^\circ$) & Droop M6 (cm) & Imb.\ (\%) & Tier B $0.8$\,kg ($n=10$) & Hook (ms) \\
+Variant & Tier A SR M1 ($n=30$) [95\% CI] & Sep. M3 (cm) & Tilt M4 ($^\circ$) & Droop M6 (cm) & Imb. M5 (\%) & Tier B SR M1 ($n=10$) & Hook (ms) \\
 \midrule
 \texttt{V-Naive} & 33.3 [19.2, 51.2] & 0.22 $\pm$ 0.06 & 0.45 $\pm$ 0.38 & 15.80 $\pm$ 8.11 & 0.8 $\pm$ 0.7 & 0\% & 0.00 \\
 \texttt{V-Naive+Int} & 93.3 [78.7, 98.2] & 0.19 $\pm$ 0.02 & 0.24 $\pm$ 0.16 & 5.04 $\pm$ 0.56 & 0.4 $\pm$ 0.5 & 80\% & 0.00 \\
@@ -414,7 +416,7 @@ For Gazebo M5, the evaluator uses the magnitudes of the simulated tether forces 
 \toprule
 Metric & 0.2\,kg & 0.4\,kg & 0.6\,kg & All \\
 \midrule
-Success & 20/20 & 20/20 & 20/20 & 60/60 \\
+Success M1 & 20/20 & 20/20 & 20/20 & 60/60 \\
 Placement M2 (cm) & 1.30 $\pm$ 0.65 & 1.25 $\pm$ 0.70 & 1.20 $\pm$ 0.67 & 1.25 $\pm$ 0.66 \\
 Separation M3 (cm) & 0.53 $\pm$ 0.27 & 0.55 $\pm$ 0.27 & 0.56 $\pm$ 0.28 & 0.55 $\pm$ 0.27 \\
 Tilt M4 ($^\circ$) & 0.11 $\pm$ 0.10 & 0.12 $\pm$ 0.10 & 0.12 $\pm$ 0.08 & 0.12 $\pm$ 0.09 \\
