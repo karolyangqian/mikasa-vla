@@ -128,7 +128,9 @@ We bound the vertical force from below at 1.5\,N and limit desired tilt to $32^\
 
 \section{SmolVLA and cooperative guidance}
 \subsection{Demonstrations and training}
-We collected perturbed C-Priv demonstrations using a DART-inspired procedure~\cite{laskey2017dart}. The expert used integral feedback. We sampled mass uniformly over $[0.20,0.60]$\,kg and cruise height over $[0.85,0.96]$\,m. The beam always started at its nominal pose, because a reset error discarded the sampled lateral and yaw offsets (Section~\ref{sec:limits}). We held random position disturbances for 15--25 steps and smoothed the transitions so that the expert could demonstrate recovery.
+We fine-tuned SmolVLA through imitation learning (behavior cloning), using C-Priv with integral feedback as the expert. Each training sample pairs two camera images, the current state of both drones and a language instruction with 50 expert actions spanning five seconds. SmolVLA learns the conditional distribution of these action sequences through flow matching. We apply physics guidance only at inference, keeping the trained weights fixed.
+
+We collected demonstrations using a DART-inspired procedure~\cite{laskey2017dart}. We sampled mass uniformly over $[0.20,0.60]$\,kg and cruise height over $[0.85,0.96]$\,m. The beam always started at its nominal pose, because a reset error discarded the sampled lateral and yaw offsets (Section~\ref{sec:limits}). We held random position disturbances for 15--25 steps and smoothed the transitions so that the expert could demonstrate recovery.
 
 Of 550 attempts, 191 were rejected. The remaining 359 episodes contain 51,259 frames at 10\,Hz, with 171 blue and 188 red targets. We included 50 post-latch retargeting segments with a constant instruction within each segment. This avoids training on a 50-step sequence with contradictory targets. We sorted the episodes by seed and periodically reserved 18 for validation, leaving 341 for training. Accepted seeds range from 0 to 548 and do not overlap with the evaluation seeds. We report the 20,000-step checkpoint. No separate validation loss was recorded.
 
